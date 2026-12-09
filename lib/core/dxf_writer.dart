@@ -39,7 +39,8 @@ class DxfExporter {
     for (final placed in layout) {
       _others = [
         for (final o in layout)
-          if (!identical(o.room, placed.room)) [for (final v in o.room.points) o.tr(v)],
+          if (!identical(o.room, placed.room))
+            [for (final v in o.room.points) o.tr(v)],
       ];
       _room2d(e, placed.room, placed.tr, placed.angle);
     }

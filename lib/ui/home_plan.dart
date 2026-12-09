@@ -7,6 +7,7 @@ import '../core/home.dart';
 import '../core/models.dart';
 import '../core/validation.dart';
 import 'plan_painter.dart';
+import 'theme.dart';
 
 /// The whole home: every room where it sits. Tap a room to select it, drag
 /// it to move, rotate it, or join it to another room through a shared door.
@@ -280,7 +281,7 @@ class _HomePainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = identical(r, sel) ? 4 : 2.5
           ..color = identical(r, sel)
-              ? Colors.indigo
+              ? brand
               : (r.placed ? Colors.black : Colors.black45),
       );
       final hp = r.points;
@@ -301,6 +302,8 @@ class _HomePainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           style: const TextStyle(
+            fontFamily: 'Roboto',
+            fontFamilyFallback: ['DejaVu'],
             color: Colors.black87,
             fontSize: 11,
             fontWeight: FontWeight.w600,

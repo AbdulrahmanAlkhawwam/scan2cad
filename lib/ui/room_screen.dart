@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../core/models.dart';
 import '../core/validation.dart';
 import 'plan_painter.dart';
+import 'theme.dart';
 import 'room_3d_view.dart';
 
 /// One room, step by step: 1. 2D plan  2. 3D view  3. Checks  4. Photos.
@@ -487,19 +488,39 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Text(
-                    _editing
-                        ? '✏ EDIT MODE: drag a corner to move it · long-press to delete · '
-                              'tap a wall below to type its length. Tap ✓ at the top when done.'
-                        : '🔒 View only: tap a corner to see its photo. Tap ✏ at the top to edit. '
-                              'Dot colour = point quality (green good, orange weak, red poor).',
-                    style: TextStyle(
-                      color: _editing ? Colors.indigo : Colors.black54,
-                      fontWeight: _editing
-                          ? FontWeight.w600
-                          : FontWeight.normal,
-                    ),
+                  padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        _editing ? Icons.edit : Icons.lock_outline,
+                        size: 16,
+                        color: _editing
+                            ? Theme.of(context).colorScheme.primary
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _editing
+                              ? 'Edit mode: drag a corner to move it, long-press to delete, '
+                                    'tap a wall below to type its length. Tap Done when finished.'
+                              : 'View only: tap a corner to see its photo, tap Edit to change the plan. '
+                                    'Dots: green good, orange weak, red poor.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: _editing
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                            fontWeight: _editing
+                                ? FontWeight.w600
+                                : FontWeight.normal,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -525,7 +546,13 @@ class _RoomScreenState extends State<RoomScreen> {
                 subtitle: Text(
                   r.heightMeasured ? 'measured in AR' : 'not measured',
                 ),
-                trailing: Text('${r.height.toStringAsFixed(3)} m'),
+                trailing: Text(
+                  '${r.height.toStringAsFixed(3)} m',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 onTap: !_editing
                     ? null
                     : () async {
@@ -535,7 +562,13 @@ class _RoomScreenState extends State<RoomScreen> {
               ),
               ListTile(
                 title: const Text('Wall thickness (drawing)'),
-                trailing: Text('${r.wallThickness.toStringAsFixed(2)} m'),
+                trailing: Text(
+                  '${r.wallThickness.toStringAsFixed(2)} m',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 onTap: !_editing
                     ? null
                     : () async {
@@ -547,12 +580,54 @@ class _RoomScreenState extends State<RoomScreen> {
                           _edit(() => r.wallThickness = v);
                       },
               ),
-              const Divider(),
-              _row('Floor area', '${r.area.toStringAsFixed(2)} m²'),
-              _row('Perimeter', '${r.perimeter.toStringAsFixed(2)} m'),
-              _row('Volume', '${r.volume.toStringAsFixed(2)} m³'),
-              _row('Net wall area', '${r.netWallArea.toStringAsFixed(2)} m²'),
-              const Divider(),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: StatTile(
+                      Icons.square_foot,
+                      '${r.area.toStringAsFixed(2)} m²',
+                      'floor area',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: StatTile(
+                      Icons.crop_free,
+                      '${r.perimeter.toStringAsFixed(2)} m',
+                      'perimeter',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: StatTile(
+                      Icons.view_in_ar,
+                      '${r.volume.toStringAsFixed(2)} m³',
+                      'volume',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: StatTile(
+                      Icons.wallpaper,
+                      '${r.netWallArea.toStringAsFixed(2)} m²',
+                      'net wall area',
+                    ),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 2),
+                child: Text(
+                  'Walls',
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
               for (var i = 0; i < pts.length; i++)
                 ListTile(
                   dense: true,
@@ -563,12 +638,16 @@ class _RoomScreenState extends State<RoomScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '${lengths[i].toStringAsFixed(3)} m${r.tapeMeasures.containsKey(i) ? '  📏' : ''}',
+                        '${lengths[i].toStringAsFixed(3)} m${r.tapeMeasures.containsKey(i) ? '  (tape)' : ''}',
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       if (_editing) ...[
                         const SizedBox(width: 6),
-                        const Icon(Icons.edit, size: 16, color: Colors.indigo),
+                        Icon(
+                          Icons.edit,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                       ],
                     ],
                   ),
@@ -919,7 +998,10 @@ class _RoomScreenState extends State<RoomScreen> {
             onTap: _rename,
             child: Text(_editing ? '${r.name} · editing' : r.name),
           ),
-          backgroundColor: _editing ? Colors.indigo.shade50 : null,
+          backgroundColor: _editing
+              ? Theme.of(context).colorScheme.primaryContainer
+                    .withValues(alpha: 0.5)
+              : null,
           actions: [
             if (_editing)
               IconButton(
@@ -945,15 +1027,23 @@ class _RoomScreenState extends State<RoomScreen> {
             ),
           ],
           bottom: TabBar(
+            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
             tabs: [
-              const Tab(text: '1 · 2D plan'),
+              const Tab(text: '1 · 2D'),
               const Tab(text: '2 · 3D'),
               Tab(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('3 · Checks '),
-                    Icon(_icon(overall), size: 16, color: _color(overall)),
+                    const Flexible(
+                      child: Text(
+                        '3 · Checks',
+                        overflow: TextOverflow.fade,
+                        softWrap: false,
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    Icon(_icon(overall), size: 15, color: _color(overall)),
                   ],
                 ),
               ),

@@ -81,7 +81,8 @@ List<Check> validateRoom(Room r) => [
         : c,
 ];
 
-String cornerLabelOf(int i) => String.fromCharCode(65 + i % 26) + (i >= 26 ? '${i ~/ 26}' : '');
+String cornerLabelOf(int i) =>
+    String.fromCharCode(65 + i % 26) + (i >= 26 ? '${i ~/ 26}' : '');
 
 int _longest(List<double> l) {
   var b = 0;
@@ -122,7 +123,8 @@ List<Check> _validate(Room r) {
             CheckLevel.fail,
             walls: shortIdx.toSet(),
             corners: {for (final i in shortIdx) (i + 1) % fin.length},
-            help: 'Corners almost on top of each other (the same corner measured twice). '
+            help:
+                'Corners almost on top of each other (the same corner measured twice). '
                 'Clean up removes all of them at once.',
             fixes: [
               const Fix(FixKind.cleanUp),
@@ -132,16 +134,19 @@ List<Check> _validate(Room r) {
   );
   final straight = r.straightCorners;
   if (straight.isNotEmpty) {
-    checks.add(Check(
-      'Extra corners',
-      '${straight.length} corner(s) in the middle of a straight wall: '
-          '${straight.map(cornerLabelOf).join(', ')}',
-      CheckLevel.warn,
-      corners: straight,
-      help: 'A point on a straight wall splits it in two in the drawing. Clean up removes them '
-          '(keep them only if a wall really bends there).',
-      fixes: const [Fix(FixKind.cleanUp)],
-    ));
+    checks.add(
+      Check(
+        'Extra corners',
+        '${straight.length} corner(s) in the middle of a straight wall: '
+            '${straight.map(cornerLabelOf).join(', ')}',
+        CheckLevel.warn,
+        corners: straight,
+        help:
+            'A point on a straight wall splits it in two in the drawing. Clean up removes them '
+            '(keep them only if a wall really bends there).',
+        fixes: const [Fix(FixKind.cleanUp)],
+      ),
+    );
   }
 
   // 2. Capture quality (distance from camera, on a detected surface).

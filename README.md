@@ -23,15 +23,26 @@ Allow "install unknown apps" for your browser or file manager, then open the APK
 
 ## Screenshots
 
-| Home plan | Live AR scan | Room plan (view only) |
-|:-:|:-:|:-:|
-| <img src="docs/images/home.png" width="250"> | <img src="docs/images/scan.png" width="250"> | <img src="docs/images/plan_view.png" width="250"> |
-| **Edit mode** | **3D view** | **Checks with fixes** |
-| <img src="docs/images/plan_edit.png" width="250"> | <img src="docs/images/view3d.png" width="250"> | <img src="docs/images/checks.png" width="250"> |
+All images come from a demo apartment (no real home): `tool/screenshots/` renders
+them from the real app screens.
 
-| CAD output: one home, rooms joined by a door | Sizes PDF |
+| Home: one joined plan | Live AR scan: floor | Auto-detected window |
+|:-:|:-:|:-:|
+| <img src="docs/images/screen_home.png" width="250"> | <img src="docs/images/screen_scan_floor.png" width="250"> | <img src="docs/images/screen_scan_window.png" width="250"> |
+| **Room plan (view only)** | **Edit mode with problems marked** | **Checks with one-tap fixes** |
+| <img src="docs/images/screen_plan_view.png" width="250"> | <img src="docs/images/screen_plan_edit.png" width="250"> | <img src="docs/images/screen_checks.png" width="250"> |
+| **3D room with stairs** | | |
+| <img src="docs/images/screen_view3d.png" width="250"> | | |
+
+### What you get
+
+| 2D floor plan DXF (one home, shared doors drawn once) |
+|:-:|
+| <img src="docs/images/cad_plan.png" width="760"> |
+
+| 3D model DXF | Sizes PDF |
 |:-:|:-:|
-| <img src="docs/images/cad_home_plan.png" width="430"> | <img src="docs/images/pdf_report.png" width="300"> |
+| <img src="docs/images/cad_3d.png" width="470"> | <img src="docs/images/pdf_report.png" width="280"> |
 
 ## Features
 
@@ -178,6 +189,16 @@ cut down to the *Door* and *Window* outputs. To rebuild it:
 pip install ultralytics onnx onnxslim onnxruntime
 python tool/export_door_window_model.py work/ assets/models/door_window.onnx
 python tool/check_door_window_model.py assets/models/door_window.onnx out/ photo1.jpg
+```
+
+### README images
+
+The screenshots, CAD previews and banner are generated from a demo apartment:
+
+```bash
+python tool/screenshots/ar_scene.py build/screenshots          # synthetic camera views
+SHOTS_OUT=$PWD/build/screenshots flutter test test/screenshots  # real app screens + demo DXF/PDF
+python tool/screenshots/frame.py build/screenshots docs/images  # phone frames, CAD previews, banner
 ```
 
 ## Code map

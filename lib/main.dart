@@ -8,6 +8,7 @@ import 'ui/home_plan.dart';
 import 'ui/plan_painter.dart';
 import 'ui/room_screen.dart';
 import 'ui/scan_screen.dart';
+import 'ui/theme.dart';
 
 void main() => runApp(const RoomScanApp());
 
@@ -17,13 +18,16 @@ class RoomScanApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Room Scan CAD',
-    theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
+    theme: appTheme(),
+    debugShowCheckedModeBanner: false,
     home: const HomeScreen(),
   );
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  /// Shown instead of the saved project (used for README screenshots).
+  final Project? demoProject;
+  const HomeScreen({super.key, this.demoProject});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -37,11 +41,16 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.demoProject != null) {
+      _project = widget.demoProject;
+      return;
+    }
     ProjectStore.load().then((p) => setState(() => _project = p));
   }
 
   void _save() {
     setState(() {});
+    if (widget.demoProject != null) return;
     ProjectStore.save(_project!);
   }
 
@@ -132,7 +141,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   'Units: ${_units == DxfUnits.millimeters ? 'millimetres' : 'metres'}. '
                   'Open the .dxf in AutoCAD and Save As .dwg if needed.',
-                  style: const TextStyle(color: Colors.black54),
+                  style: TextStyle(
+                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -184,6 +195,214 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Widget _roomCard(Project p, Room r) {
+    final cs = Theme.of(context).colorScheme;
+    final level = overallLevel(validateRoom(r));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Dismissible(
+        key: ObjectKey(r),
+        direction: DismissDirection.endToStart,
+        background: Container(
+          decoration: BoxDecoration(
+            color: cs.error,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: 20),
+          child: Icon(Icons.delete_outline, color: cs.onError),
+        ),
+        confirmDismiss: (_) => confirmDeleteRoom(context, r),
+        onDismissed: (_) => _removeRoom(r),
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _openRoom(r),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 64,
+                    height: 64,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: cs.primaryContainer.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: CustomPaint(
+                      painter: PlanPainter(
+                        points: r.points,
+                        showLengths: false,
+                        showCorners: false,
+                        color: cs.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          r.name,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${r.area.toStringAsFixed(2)} m²  ·  ${r.points.length} walls  ·  '
+                          'H ${r.height.toStringAsFixed(2)} m',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        StatusChip(level),
+                      ],
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    onSelected: (v) async {
+                      if (v == 'open') _openRoom(r);
+                      if (v == 'join' && await showJoinDialog(context, p, r))
+                        _save();
+                      if (v == 'delete' && await confirmDeleteRoom(context, r))
+                        _removeRoom(r);
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'open',
+                        child: ListTile(
+                          leading: Icon(Icons.open_in_new),
+                          title: Text('Open / edit'),
+                        ),
+                      ),
+                      if (p.rooms.length > 1)
+                        const PopupMenuItem(
+                          value: 'join',
+                          child: ListTile(
+                            leading: Icon(Icons.door_front_door_outlined),
+                            title: Text('Join to home by door'),
+                          ),
+                        ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: ListTile(
+                          leading: Icon(Icons.delete_outline, color: cs.error),
+                          title: Text(
+                            'Delete room',
+                            style: TextStyle(color: cs.error),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _summary(Project p) {
+    final verified = p.rooms
+        .where((r) => overallLevel(validateRoom(r)) == CheckLevel.pass)
+        .length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: StatTile(
+              Icons.meeting_room_outlined,
+              '${p.rooms.length}',
+              'rooms',
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: StatTile(
+              Icons.square_foot,
+              '${p.totalArea.toStringAsFixed(1)} m²',
+              'total area',
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: StatTile(
+              Icons.verified_outlined,
+              '$verified / ${p.rooms.length}',
+              'verified',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _empty() {
+    final cs = Theme.of(context).colorScheme;
+    Widget step(int n, String t) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 13,
+            backgroundColor: cs.primaryContainer,
+            child: Text(
+              '$n',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: cs.onPrimaryContainer,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(t)),
+        ],
+      ),
+    );
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: cs.primaryContainer.withValues(alpha: 0.5),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.view_in_ar, size: 56, color: cs.primary),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              'Scan your first room',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Turn rooms into AutoCAD plans in a few minutes.',
+              style: TextStyle(color: cs.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 18),
+            step(1, 'Point the camera at the floor and move slowly.'),
+            step(2, 'Tap + on each corner where the walls meet the floor.'),
+            step(3, 'Add doors, windows and stairs, then export CAD files.'),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = _project;
@@ -191,7 +410,22 @@ class _HomeScreenState extends State<HomeScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return Scaffold(
       appBar: AppBar(
-        title: GestureDetector(onTap: _renameProject, child: Text(p.name)),
+        title: InkWell(
+          onTap: _renameProject,
+          borderRadius: BorderRadius.circular(8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: Text(p.name, overflow: TextOverflow.ellipsis)),
+              const SizedBox(width: 6),
+              Icon(
+                Icons.edit_outlined,
+                size: 16,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
         actions: [
           PopupMenuButton<DxfUnits>(
             tooltip: 'DXF units',
@@ -212,22 +446,15 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: p.rooms.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  'Tap "Scan room" and point the camera at the floor.\n\n'
-                  'Then tap each corner of the room where the walls meet the floor.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            )
+          ? _empty()
           : ListView(
+              padding: const EdgeInsets.only(bottom: 16),
               children: [
+                _summary(p),
                 SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.45,
+                  height: MediaQuery.of(context).size.height * 0.40,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: HomePlanView(
                       project: p,
                       onChanged: _save,
@@ -235,111 +462,52 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 16, 8),
                   child: Text(
                     'Rooms',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
-                for (final r in p.rooms)
-                  Dismissible(
-                    key: ObjectKey(r),
-                    direction: DismissDirection.endToStart,
-                    background: Container(
-                      color: Colors.red,
-                      alignment: Alignment.centerRight,
-                      padding: const EdgeInsets.only(right: 16),
-                      child: const Icon(Icons.delete, color: Colors.white),
-                    ),
-                    confirmDismiss: (_) => confirmDeleteRoom(context, r),
-                    onDismissed: (_) => _removeRoom(r),
-                    child: ListTile(
-                      leading: SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: CustomPaint(
-                          painter: PlanPainter(
-                            points: r.points,
-                            showLengths: false,
-                            showCorners: false,
-                          ),
-                        ),
-                      ),
-                      title: Text(r.name),
-                      subtitle: Text(
-                        '${r.area.toStringAsFixed(2)} m²  ·  '
-                        '${r.points.length} walls  ·  H ${r.height.toStringAsFixed(2)} m  ·  '
-                        '${switch (overallLevel(validateRoom(r))) {
-                          CheckLevel.pass => '✓ verified',
-                          CheckLevel.warn => '⚠ check',
-                          _ => '✗ not reliable',
-                        }}',
-                      ),
-                      trailing: PopupMenuButton<String>(
-                        onSelected: (v) async {
-                          if (v == 'open') _openRoom(r);
-                          if (v == 'join' &&
-                              await showJoinDialog(context, p, r))
-                            _save();
-                          if (v == 'delete' &&
-                              await confirmDeleteRoom(context, r))
-                            _removeRoom(r);
-                        },
-                        itemBuilder: (_) => [
-                          const PopupMenuItem(
-                            value: 'open',
-                            child: Text('Open / edit'),
-                          ),
-                          if (p.rooms.length > 1)
-                            const PopupMenuItem(
-                              value: 'join',
-                              child: Text('Join to home by door'),
-                            ),
-                          const PopupMenuItem(
-                            value: 'delete',
-                            child: Text(
-                              'Delete room',
-                              style: TextStyle(color: Colors.red),
-                            ),
-                          ),
-                        ],
-                      ),
-                      onTap: () => _openRoom(r),
-                    ),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    'Whole home: ${p.rooms.length} room(s), total area ${p.totalArea.toStringAsFixed(2)} m²',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
+                for (final r in p.rooms) _roomCard(p, r),
               ],
             ),
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: _busy
-              ? const LinearProgressIndicator()
-              : FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
-                  ),
-                  onPressed: _createCad,
-                  icon: const Icon(Icons.architecture),
-                  label: const Text(
-                    'Create home CAD files (2D + 3D DXF + PDF)',
-                  ),
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: LinearProgressIndicator(),
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                        ),
+                        onPressed: _scanRoom,
+                        icon: const Icon(Icons.photo_camera_outlined),
+                        label: const Text('Scan room'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                        ),
+                        onPressed: p.rooms.isEmpty ? null : _createCad,
+                        icon: const Icon(Icons.architecture),
+                        label: const Text('Export CAD'),
+                      ),
+                    ),
+                  ],
                 ),
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _scanRoom,
-        icon: const Icon(Icons.camera_alt),
-        label: const Text('Scan room'),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 }

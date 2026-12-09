@@ -88,9 +88,34 @@ class _StairDraft {
 
 /// Live camera AR scan of one room, in steps:
 /// 1 Floor (corners) → 2 Walls (height, checks) → 3 Doors → 4 Windows → 5 Stairs.
+/// Fixed scan state for README screenshots (no camera, no AR session).
+class ScanDemo {
+  final ImageProvider background;
+  final ScanStep step;
+  final List<P3> corners;
+  final List<int> levels;
+  final Aim aim;
+  final List<Map<String, dynamic>> boxes;
+  final String status;
+  final bool closed;
+  final List<Opening> openings;
+  const ScanDemo({
+    this.openings = const [],
+    required this.background,
+    required this.step,
+    required this.corners,
+    required this.levels,
+    required this.aim,
+    this.boxes = const [],
+    required this.status,
+    this.closed = false,
+  });
+}
+
 class ScanScreen extends StatefulWidget {
   final String roomName;
-  const ScanScreen({super.key, required this.roomName});
+  final ScanDemo? demo;
+  const ScanScreen({super.key, required this.roomName, this.demo});
 
   @override
   State<ScanScreen> createState() => _ScanScreenState();
@@ -136,6 +161,32 @@ class _ScanScreenState extends State<ScanScreen> {
   final List<CornerQuality> _fixQualityBackup = [];
   double _heightBefore = 2.8;
   bool _heightMeasuredBefore = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final d = widget.demo;
+    if (d == null) return;
+    _step = d.step;
+    _closed = d.closed;
+    _corners.addAll(d.corners);
+    _floorY = d.corners.isEmpty ? null : d.corners.first.y;
+    for (final l in d.levels) {
+      _quality.add(
+        CornerQuality(
+          distance: l == 0 ? 1.5 : (l == 1 ? 3.5 : 4.5),
+          inPolygon: l == 0,
+          y: 0,
+        ),
+      );
+    }
+    _aim = d.aim;
+    _boxes = d.boxes;
+    _status = d.status;
+    _openings.addAll(d.openings);
+    _planeFound = true;
+    _detectorReady = true;
+  }
 
   @override
   void dispose() {
@@ -335,7 +386,7 @@ class _ScanScreenState extends State<ScanScreen> {
       _openings.add(o);
       _history.add('opening');
       _status =
-          '${o.type == OpeningType.door ? '🚪 Door' : '🪟 Window'} found automatically: '
+          '${o.type == OpeningType.door ? 'Door' : 'Window'} found automatically: '
           '${o.width.toStringAsFixed(2)} × ${(o.top - o.bottom).toStringAsFixed(2)} m. Undo removes it.';
     });
     _snap('Auto ${o.type.name} ${_openings.length}');
@@ -344,10 +395,14 @@ class _ScanScreenState extends State<ScanScreen> {
 
   void _toggleAuto() {
     if (_detectorReady == false) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Automatic doors/windows are not available in this version. '
-            'Mark them by hand: bottom corner, then the opposite top corner.'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Automatic doors/windows are not available in this version. '
+            'Mark them by hand: bottom corner, then the opposite top corner.',
+          ),
+        ),
+      );
       return;
     }
     setState(() {
@@ -646,14 +701,16 @@ class _ScanScreenState extends State<ScanScreen> {
     _status = switch (s) {
       ScanStep.floor => 'Step 1 · Floor: aim at each floor corner and press +.',
       ScanStep.walls => 'Step 2 · Walls: aim at the top of a wall (just under the ceiling) and press +.',
-      ScanStep.doors => _autoDetect
-          ? 'Step 3 · Doors: look at each door for a moment, it is found automatically. '
-              'Or mark it: bottom corner, then the opposite top corner.'
-          : 'Step 3 · Doors: aim at a door\'s bottom corner, press +, then the opposite top corner.',
-      ScanStep.windows => _autoDetect
-          ? 'Step 4 · Windows: look at each window, it is found automatically. '
-              'Or mark it: bottom corner, then the opposite top corner.'
-          : 'Step 4 · Windows: aim at a window\'s bottom corner, press +, then the opposite top corner.',
+      ScanStep.doors =>
+        _autoDetect
+            ? 'Step 3 · Doors: look at each door for a moment, it is found automatically. '
+                  'Or mark it: bottom corner, then the opposite top corner.'
+            : 'Step 3 · Doors: aim at a door\'s bottom corner, press +, then the opposite top corner.',
+      ScanStep.windows =>
+        _autoDetect
+            ? 'Step 4 · Windows: look at each window, it is found automatically. '
+                  'Or mark it: bottom corner, then the opposite top corner.'
+            : 'Step 4 · Windows: aim at a window\'s bottom corner, press +, then the opposite top corner.',
       ScanStep.stairs => 'Step 5 · Stairs (optional): aim at the LEFT end of the first step\'s front edge.',
     };
     if (s == ScanStep.doors || s == ScanStep.windows) {
@@ -886,10 +943,15 @@ class _ScanScreenState extends State<ScanScreen> {
       ),
       body: Stack(
         children: [
-          ARView(
-            onARViewCreated: _onARViewCreated,
-            planeDetectionConfig: PlaneDetectionConfig.horizontalAndVertical,
-          ),
+          if (widget.demo != null)
+            Positioned.fill(
+              child: Image(image: widget.demo!.background, fit: BoxFit.cover),
+            )
+          else
+            ARView(
+              onARViewCreated: _onARViewCreated,
+              planeDetectionConfig: PlaneDetectionConfig.horizontalAndVertical,
+            ),
           if (_autoDetect)
             Positioned.fill(
               child: IgnorePointer(

@@ -57,7 +57,10 @@ Future<Uint8List> buildReportPdf(Project project) async {
         ),
         if (project.rooms.length > 1) ...[
           pw.SizedBox(height: 10),
-          pw.Text('Whole home plan', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13)),
+          pw.Text(
+            'Whole home plan',
+            style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 13),
+          ),
           pw.SizedBox(height: 4),
           _homeWidget(project),
         ],
@@ -180,56 +183,71 @@ pw.Widget _homeWidget(Project project) {
   final rooms = project.rooms.where((r) => r.rawPoints.length >= 3).toList();
   final (lo, hi) = homeBounds(project);
   const pad = 20.0, h = 320.0;
-  final s = math.min((_planW - 2 * pad) / math.max(hi.x - lo.x, 0.01), (h - 2 * pad) / math.max(hi.y - lo.y, 0.01));
+  final s = math.min(
+    (_planW - 2 * pad) / math.max(hi.x - lo.x, 0.01),
+    (h - 2 * pad) / math.max(hi.y - lo.y, 0.01),
+  );
   final ox = (_planW - (hi.x - lo.x) * s) / 2, oy = (h - (hi.y - lo.y) * s) / 2;
   PdfPoint tr(Vec2 p) => PdfPoint(ox + (p.x - lo.x) * s, oy + (p.y - lo.y) * s);
   return pw.SizedBox(
     width: _planW,
     height: h,
-    child: pw.Stack(children: [
-      pw.CustomPaint(
-        size: const PdfPoint(_planW, h),
-        painter: (c, size) {
-          for (final r in rooms) {
-            final pts = [for (final v in r.homePoints) tr(v)];
-            c.setStrokeColor(PdfColors.black);
-            c.setLineWidth(1.6);
-            c.moveTo(pts.first.x, pts.first.y);
-            for (final q in pts.skip(1)) {
-              c.lineTo(q.x, q.y);
-            }
-            c.closePath();
-            c.strokePath();
-            final fp = r.points;
-            for (final o in r.placedOpenings) {
-              final a = fp[o.wall], b = fp[(o.wall + 1) % fp.length];
-              final u = (b - a).unit;
-              final p0 = tr(r.toHome(a + u * o.start)), p1 = tr(r.toHome(a + u * o.end));
-              c.setStrokeColor(o.opening.type == OpeningType.door ? PdfColors.brown : PdfColors.blue);
-              c.setLineWidth(3);
-              c.moveTo(p0.x, p0.y);
-              c.lineTo(p1.x, p1.y);
+    child: pw.Stack(
+      children: [
+        pw.CustomPaint(
+          size: const PdfPoint(_planW, h),
+          painter: (c, size) {
+            for (final r in rooms) {
+              final pts = [for (final v in r.homePoints) tr(v)];
+              c.setStrokeColor(PdfColors.black);
+              c.setLineWidth(1.6);
+              c.moveTo(pts.first.x, pts.first.y);
+              for (final q in pts.skip(1)) {
+                c.lineTo(q.x, q.y);
+              }
+              c.closePath();
               c.strokePath();
+              final fp = r.points;
+              for (final o in r.placedOpenings) {
+                final a = fp[o.wall], b = fp[(o.wall + 1) % fp.length];
+                final u = (b - a).unit;
+                final p0 = tr(r.toHome(a + u * o.start)),
+                    p1 = tr(r.toHome(a + u * o.end));
+                c.setStrokeColor(
+                  o.opening.type == OpeningType.door
+                      ? PdfColors.brown
+                      : PdfColors.blue,
+                );
+                c.setLineWidth(3);
+                c.moveTo(p0.x, p0.y);
+                c.lineTo(p1.x, p1.y);
+                c.strokePath();
+              }
             }
-          }
-        },
-      ),
-      for (final r in rooms)
-        pw.Positioned(
-          left: tr(_centre(r.homePoints)).x - 40,
-          top: h - tr(_centre(r.homePoints)).y - 10,
-          child: pw.SizedBox(
-            width: 80,
-            child: pw.Text('${r.name}\n${r.area.toStringAsFixed(2)} m2',
-                textAlign: pw.TextAlign.center, style: const pw.TextStyle(fontSize: 7)),
-          ),
+          },
         ),
-    ]),
+        for (final r in rooms)
+          pw.Positioned(
+            left: tr(_centre(r.homePoints)).x - 40,
+            top: h - tr(_centre(r.homePoints)).y - 10,
+            child: pw.SizedBox(
+              width: 80,
+              child: pw.Text(
+                '${r.name}\n${r.area.toStringAsFixed(2)} m2',
+                textAlign: pw.TextAlign.center,
+                style: const pw.TextStyle(fontSize: 7),
+              ),
+            ),
+          ),
+      ],
+    ),
   );
 }
 
-Vec2 _centre(List<Vec2> p) =>
-    Vec2(p.map((v) => v.x).reduce((a, b) => a + b) / p.length, p.map((v) => v.y).reduce((a, b) => a + b) / p.length);
+Vec2 _centre(List<Vec2> p) => Vec2(
+  p.map((v) => v.x).reduce((a, b) => a + b) / p.length,
+  p.map((v) => v.y).reduce((a, b) => a + b) / p.length,
+);
 
 /// Plan sketch: lines drawn with CustomPaint, labels placed as widgets.
 pw.Widget _planWidget(List<Vec2> pts) {

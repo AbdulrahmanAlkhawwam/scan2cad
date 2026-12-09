@@ -147,7 +147,7 @@ class _Room3DPainter extends CustomPainter {
 
     // Camera: orbit around the centre.
     final extent = pts.map((p) => (p - c).length).reduce(math.max) + h;
-    final scale = math.min(size.width, size.height) / (extent * 2.2) * zoom;
+    final scale = math.min(size.width, size.height) / (extent * 1.55) * zoom;
     final cy = math.cos(yaw),
         sy = math.sin(yaw),
         cp = math.cos(pitch),
@@ -208,7 +208,11 @@ class _Room3DPainter extends CustomPainter {
       text: TextSpan(
         text:
             '${room.name}  ·  H ${h.toStringAsFixed(2)} m  ·  drag to rotate, pinch to zoom',
-        style: const TextStyle(color: Colors.black54, fontSize: 12),
+        style: const TextStyle(
+          fontFamily: 'Roboto',
+          color: Colors.black54,
+          fontSize: 12,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: size.width - 16);

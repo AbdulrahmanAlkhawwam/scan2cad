@@ -340,13 +340,14 @@ class Room {
     final n = p.length;
     return {
       for (var i = 0; i < n; i++)
-        if (_isStraight(p[(i - 1 + n) % n], p[i], p[(i + 1) % n])) i
+        if (_isStraight(p[(i - 1 + n) % n], p[i], p[(i + 1) % n])) i,
     };
   }
 
   static bool _isStraight(Vec2 a, Vec2 b, Vec2 c) {
     final u = (b - a).unit, v = (c - b).unit;
-    return u.dot(v) > 0 && (u.x * v.y - u.y * v.x).abs() < math.sin(10 * math.pi / 180);
+    return u.dot(v) > 0 &&
+        (u.x * v.y - u.y * v.x).abs() < math.sin(10 * math.pi / 180);
   }
 
   /// Removes repeated corners (walls under 25 cm) and corners in the middle

@@ -81,11 +81,14 @@ class PlanPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (points.isEmpty) return;
-    final tr = PlanFit(points, size);
+    // Thumbnails (room cards) need a small margin and thinner lines.
+    final small = size.shortestSide < 120;
+    final tr = small ? PlanFit(points, size, pad: 3) : PlanFit(points, size);
 
     final wall = Paint()
       ..color = color
-      ..strokeWidth = 3
+      ..strokeWidth = small ? 2 : 3
+      ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;
     final path = Path()..moveTo(tr(points.first).dx, tr(points.first).dy);
     for (final p in points.skip(1)) {
@@ -220,7 +223,12 @@ class PlanPainter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: s,
-        style: TextStyle(color: c, fontSize: size, backgroundColor: bg),
+        style: TextStyle(
+          fontFamily: 'Roboto',
+          color: c,
+          fontSize: size,
+          backgroundColor: bg,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
