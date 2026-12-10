@@ -30,6 +30,9 @@ class AppSettings {
   // Export
   DxfUnits units = DxfUnits.millimeters;
 
+  /// 'system' (phone language), 'en' or 'ar'.
+  String language = 'system';
+
   double get detectThreshold => const [0.5, 0.35, 0.25][detectLevel];
 
   Map<String, dynamic> toJson() => {
@@ -43,6 +46,7 @@ class AppSettings {
     'defaultHeight': defaultHeight,
     'wallThickness': wallThickness,
     'units': units.name,
+    'language': language,
   };
 
   static AppSettings fromJson(Map<String, dynamic> j) {
@@ -60,6 +64,9 @@ class AppSettings {
       ..tips = get('tips', d.tips)
       ..defaultHeight = num_('defaultHeight', d.defaultHeight).clamp(1.8, 8.0)
       ..wallThickness = num_('wallThickness', d.wallThickness).clamp(0.05, 0.6)
+      ..language = const ['system', 'en', 'ar'].contains(j['language'])
+          ? j['language'] as String
+          : d.language
       ..units = DxfUnits.values.firstWhere(
         (u) => u.name == j['units'],
         orElse: () => d.units,

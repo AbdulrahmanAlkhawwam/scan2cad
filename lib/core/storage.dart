@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'dxf_writer.dart';
+import 'i18n.dart';
 import 'models.dart';
 import 'report.dart';
 
@@ -104,7 +105,10 @@ class Exporter {
   ///  - `project_sizes.pdf` (the measurements document).
   /// They are written to the phone's `Download/RoomScanCAD/project` folder
   /// (Android) and kept in the app folder for sharing.
-  static Future<ExportResult> createAll(Project p, DxfUnits units) async {
+  static Future<ExportResult> createAll(Project p, DxfUnits units) =>
+      I18n.english(() => _createAll(p, units));
+
+  static Future<ExportResult> _createAll(Project p, DxfUnits units) async {
     final base = _safe(p.name);
     final dxf = DxfExporter(units: units);
     final outputs = <String, (List<int>, String)>{

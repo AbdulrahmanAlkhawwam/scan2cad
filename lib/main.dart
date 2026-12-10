@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/dxf_writer.dart';
 import 'core/home.dart';
+import 'core/i18n.dart';
 import 'core/models.dart';
 import 'core/settings.dart';
 import 'core/storage.dart';
@@ -19,15 +21,38 @@ Future<void> main() async {
   runApp(const RoomScanApp());
 }
 
+/// Bumped when the language changes, so the whole app is rebuilt.
+final languageChanged = ValueNotifier<int>(0);
+
+/// The language to show: the setting, or the phone's if it is supported.
+String pickLanguage(String setting, Locale phone) {
+  if (setting != 'system') return setting;
+  return I18n.supported.contains(phone.languageCode)
+      ? phone.languageCode
+      : 'en';
+}
+
 class RoomScanApp extends StatelessWidget {
   const RoomScanApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Room Scan CAD',
-    theme: appTheme(),
-    debugShowCheckedModeBanner: false,
-    home: const HomeScreen(),
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: languageChanged,
+    builder: (context, _, _) {
+      final phone = WidgetsBinding.instance.platformDispatcher.locale;
+      I18n.lang = pickLanguage(AppSettings.i.language, phone);
+      return MaterialApp(
+        // A new key rebuilds every screen in the new language.
+        key: ValueKey(I18n.lang),
+        title: 'scan2cad',
+        theme: appTheme(),
+        debugShowCheckedModeBanner: false,
+        locale: Locale(I18n.lang),
+        supportedLocales: [for (final l in I18n.supported) Locale(l)],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: const HomeScreen(),
+      );
+    },
   );
 }
 
