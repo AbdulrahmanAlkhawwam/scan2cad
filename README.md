@@ -183,7 +183,8 @@ for now; on iPhone the scan works without them.
 ### Door / window model
 
 `assets/models/door_window.onnx` is YOLOv8n trained on Open Images V7,
-cut down to the *Door* and *Window* outputs. To rebuild it:
+cut down to the *Door* and *Window* outputs (14.2 MB; the source `.pt` is 7.2 MB).
+It runs on the phone with ONNX Runtime. To rebuild it:
 
 ```bash
 pip install ultralytics onnx onnxslim onnxruntime
