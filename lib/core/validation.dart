@@ -160,11 +160,19 @@ List<Check> _validate(Room r) {
       for (var i = 0; i < fin.length; i++)
         if (r.cornerLevel(i) > 0) i,
     };
+    final spreads = [
+      for (final q in r.cornerQuality)
+        if (q.spread != null) q.spread!,
+    ];
+    final steady = spreads.isEmpty
+        ? ''
+        : ', ${spreads.length} averaged from repeated readings '
+              '(within ±${(spreads.reduce(math.max) * 100).toStringAsFixed(1)} cm)';
     checks.add(
       Check(
         'Capture quality',
         '${r.cornerQuality.length - far} of ${r.cornerQuality.length} corners within 3.5 m'
-            '${weak > 0 ? ', $weak on extended surface' : ''}',
+            '${weak > 0 ? ', $weak on extended surface' : ''}$steady',
         level,
         corners: bad,
         help:

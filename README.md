@@ -54,6 +54,7 @@ them from the real app screens.
   (e.g. after the floor, how to measure the wall height); the ? button shows them all
 - **Suggested corners** (green dot, you confirm with +): where two detected walls meet, and from the camera picture itself: straight edges near the aim ring are traced and the point where the wall edge meets the floor lines is offered, even on plain walls. Rug and tile corners are skipped (there is floor above them, not wall)
 - **Draft when the phone is closed**: locking the phone or leaving the app during a scan saves its rooms; if Android closes the app, the home screen offers *Add to project* or *Discard*
+- **Each point measured several times**: pressing + takes 6 readings (about 0.6 s) and uses their average; if they spread more than 2 cm the point is not added ("hold still"), and the spread is shown in the room's capture check
 - **No duplicate points**: measuring the same corner twice is ignored
 - **Point quality colours**: green good, orange weak, red poor
 - **Automatic doors and windows** with an on-device detector (optional)

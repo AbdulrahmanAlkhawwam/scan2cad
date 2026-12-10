@@ -520,4 +520,26 @@ void main() {
     expect(gap, closeTo(0.2, 0.02));
     expect(p.totalArea, closeTo(20 + 9, 0.01));
   });
+
+  test('corner spread is saved and shown in the capture check', () {
+    final q = CornerQuality(
+      distance: 1.5,
+      inPolygon: true,
+      y: 0,
+      spread: 0.008,
+    );
+    final back = CornerQuality.fromJson(q.toJson());
+    expect(back.spread, closeTo(0.008, 1e-9));
+    expect(
+      CornerQuality.fromJson({'distance': 1, 'inPolygon': true, 'y': 0}).spread,
+      isNull,
+    );
+    final r = Room(
+      name: 'R',
+      rawPoints: [Vec2(0, 0), Vec2(3, 0), Vec2(3, 2), Vec2(0, 2)],
+      cornerQuality: List.generate(4, (_) => q),
+    );
+    final c = validateRoom(r).firstWhere((c) => c.title == 'Capture quality');
+    expect(c.detail, contains('within ±0.8 cm'));
+  });
 }

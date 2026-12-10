@@ -119,20 +119,27 @@ class CornerQuality {
   final double distance;
   final bool inPolygon;
   final double y;
+
+  /// How far apart the readings averaged into this point were (metres);
+  /// null for points not measured by repeated readings.
+  final double? spread;
   CornerQuality({
     required this.distance,
     required this.inPolygon,
     required this.y,
+    this.spread,
   });
   Map<String, dynamic> toJson() => {
     'distance': distance,
     'inPolygon': inPolygon,
     'y': y,
+    if (spread != null) 'spread': spread,
   };
   factory CornerQuality.fromJson(Map<String, dynamic> j) => CornerQuality(
     distance: (j['distance'] as num).toDouble(),
     inPolygon: j['inPolygon'] as bool,
     y: (j['y'] as num).toDouble(),
+    spread: (j['spread'] as num?)?.toDouble(),
   );
 }
 

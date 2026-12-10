@@ -301,6 +301,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         _aim = aim;
         if (_objectHeight != null) _showNote(_objectsNote);
       });
+      if (_samples != null) _takeSample(aim);
     };
     session.onDetections = _onDetections;
     session.onDetectorStatus = (st) {
@@ -542,7 +543,73 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       );
       return;
     }
-    _addPoint(p, inPolygon: _aim.inPolygon, distance: _aim.distance);
+    if (widget.demo != null) {
+      _addPoint(p, inPolygon: _aim.inPolygon, distance: _aim.distance);
+      return;
+    }
+    if (_samples != null) return; // already measuring this point
+    // Several readings, averaged: one shaky reading can't spoil a size.
+    setState(() {
+      _samples = [p];
+      _sampleMisses = 0;
+      _status = 'Measuring… hold the phone still.';
+    });
+  }
+
+  static const _samplesNeeded = 6; // ~0.6 s of readings
+  static const _maxSpread = 0.02; // metres
+  List<P3>? _samples;
+  int _sampleMisses = 0;
+
+  /// One more reading for the point being measured (about 10 a second).
+  void _takeSample(Aim aim) {
+    final s = _samples;
+    if (s == null) return;
+    final p = aim.p;
+    if (!aim.hit || p == null) {
+      if (++_sampleMisses > 6) {
+        setState(() {
+          _samples = null;
+          _status = 'Lost the surface while measuring. Aim again and press +.';
+        });
+      }
+      return;
+    }
+    s.add(p);
+    if (s.length < _samplesNeeded) {
+      setState(() {});
+      return;
+    }
+    _samples = null;
+    final n = s.length;
+    final mean = P3(
+      s.fold(0.0, (a, q) => a + q.x) / n,
+      s.fold(0.0, (a, q) => a + q.y) / n,
+      s.fold(0.0, (a, q) => a + q.z) / n,
+    );
+    final spread = s
+        .map(
+          (q) => math.sqrt(
+            math.pow(q.x - mean.x, 2) +
+                math.pow(q.y - mean.y, 2) +
+                math.pow(q.z - mean.z, 2),
+          ),
+        )
+        .reduce(math.max);
+    if (spread > _maxSpread) {
+      setState(
+        () => _status =
+            'Not added: the readings moved ${(spread * 100).toStringAsFixed(1)} cm. '
+            'Hold the phone still (lean on a wall or door frame) and press + again.',
+      );
+      return;
+    }
+    _addPoint(
+      mean,
+      inPolygon: aim.inPolygon,
+      distance: aim.distance,
+      spread: spread,
+    );
   }
 
   String _letter(int i) => cornerLabel(i);
@@ -552,6 +619,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     required bool inPolygon,
     required double distance,
     bool snapped = false,
+    double? spread,
   }) {
     if (distance > 5) {
       setState(
@@ -564,6 +632,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       distance: distance,
       inPolygon: inPolygon,
       y: p.y - (_floorY ?? p.y),
+      spread: spread,
     );
 
     // Re-placing an existing corner.
@@ -616,6 +685,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
             : 'Corner ${_letter(n - 1)}: wall '
                   '${(_corners[n - 1].plan - _corners[n - 2].plan).length.toStringAsFixed(3)} m'
                   '${snapped ? '  (snapped to suggested corner)' : ''}'
+                  '${spread != null ? '  ±${(spread * 100).toStringAsFixed(1)} cm' : ''}'
                   '${lvl == 1 ? '  ⚠ weak point, move closer' : ''}${lvl == 2 ? '  ✗ poor point' : ''}';
       case ScanStep.walls:
         if (_wallTool == WallTool.height) {
@@ -811,6 +881,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
 
   void _goTo(ScanStep s) {
     _step = s;
+    _samples = null;
     _showNote(_stepNote(s));
     _pending = null;
     _fixCorner = null;
@@ -1174,6 +1245,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
 
   String get _liveText {
     final p = _aim.p;
+    if (_samples != null) return 'hold still…';
     if (!_aim.hit || p == null) return '';
     final hint = _snapHint;
     if (hint != null) return '⊕ suggested corner: press +';
@@ -1840,11 +1912,20 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                       backgroundColor: _aim.hit
                           ? _levelColor(_aimLevel)
                           : Colors.grey,
-                      child: const Icon(
-                        Icons.add,
-                        size: 38,
-                        color: Colors.black,
-                      ),
+                      child: _samples != null
+                          ? Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: CircularProgressIndicator(
+                                value: _samples!.length / _samplesNeeded,
+                                strokeWidth: 4,
+                                color: Colors.black,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.add,
+                              size: 38,
+                              color: Colors.black,
+                            ),
                     ),
                   ),
                   _barButton(
