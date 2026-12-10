@@ -22,6 +22,7 @@ import 'package:room_scan_cad/core/stairs.dart';
 import 'package:room_scan_cad/main.dart';
 import 'package:room_scan_cad/ui/room_screen.dart';
 import 'package:room_scan_cad/ui/scan_screen.dart';
+import 'package:room_scan_cad/ui/settings_screen.dart';
 import 'package:room_scan_cad/ui/theme.dart';
 
 final _out = Platform.environment['SHOTS_OUT'];
@@ -269,6 +270,10 @@ void main() {
 
   testWidgets('home plan', (t) async {
     await _shot(t, HomeScreen(demoProject: _demo()), 'home');
+  });
+
+  testWidgets('settings', (t) async {
+    await _shot(t, const SettingsScreen(), 'settings');
   });
 
   testWidgets('home with an unfinished scan draft', (t) async {

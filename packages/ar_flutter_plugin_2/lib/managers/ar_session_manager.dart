@@ -263,6 +263,7 @@ class ARSessionManager {
     List<List<double>> extraPoints = const [],
     bool extraLines = false,
     List<Map<String, dynamic>> others = const [],
+    bool cornerFinder = true,
   }) async {
     try {
       await _channel.invokeMethod<void>('setGuides', {
@@ -277,6 +278,7 @@ class ARSessionManager {
         'extraPoints': extraPoints,
         'extraLines': extraLines,
         'others': others,
+        'cornerFinder': cornerFinder,
       });
     } catch (e) {
       if (debug) print('setGuides failed: $e');

@@ -85,6 +85,7 @@ class RoomGuides(
     @Volatile private var cvBusy = false
     private var lastCvAt = 0L
     private var guidesClosed = false
+    private var cvEnabled = true
     private class CvPending(val x: Float, val y: Float, val pose: Pose, val floorY: Float)
     @Volatile private var cvPending: CvPending? = null
     private var cvHint: Float3? = null
@@ -171,6 +172,8 @@ class RoomGuides(
             val extra = (call.argument<List<Any>>("extraPoints") ?: emptyList()).map { f3(it) }
             val extraLines = call.argument<Boolean>("extraLines") ?: false
             val others = call.argument<List<Map<String, Any>>>("others") ?: emptyList()
+            cvEnabled = call.argument<Boolean>("cornerFinder") ?: true
+            if (!cvEnabled) cvHint = null
 
             // Rooms already finished in this scan stay visible (green).
             for (o in others) {
@@ -492,7 +495,7 @@ class RoomGuides(
             resolveCorner(frame, it, now)
         }
         if (cvHint != null && now - cvHintAt > 1500) cvHint = null
-        if (guidesClosed || cvBusy || now - lastCvAt < 250) return
+        if (!cvEnabled || guidesClosed || cvBusy || now - lastCvAt < 250) return
         val cam = frame.camera
         if (cam.trackingState != TrackingState.TRACKING) return
         val floorY = knownFloorY ?: planeFloorY ?: return

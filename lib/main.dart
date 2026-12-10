@@ -3,15 +3,21 @@ import 'package:flutter/material.dart';
 import 'core/dxf_writer.dart';
 import 'core/home.dart';
 import 'core/models.dart';
+import 'core/settings.dart';
 import 'core/storage.dart';
 import 'core/validation.dart';
 import 'ui/home_plan.dart';
 import 'ui/plan_painter.dart';
 import 'ui/room_screen.dart';
 import 'ui/scan_screen.dart';
+import 'ui/settings_screen.dart';
 import 'ui/theme.dart';
 
-void main() => runApp(const RoomScanApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AppSettings.load();
+  runApp(const RoomScanApp());
+}
 
 class RoomScanApp extends StatelessWidget {
   const RoomScanApp({super.key});
@@ -37,7 +43,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   Project? _project;
-  DxfUnits _units = DxfUnits.millimeters;
+  DxfUnits get _units => AppSettings.i.units;
   bool _busy = false;
   ScanDraft? _draft; // a scan interrupted when the app was closed
 
@@ -549,21 +555,15 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         actions: [
-          PopupMenuButton<DxfUnits>(
-            tooltip: 'DXF units',
-            initialValue: _units,
-            onSelected: (u) => setState(() => _units = u),
-            icon: const Icon(Icons.straighten),
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: DxfUnits.millimeters,
-                child: Text('DXF in millimetres'),
-              ),
-              PopupMenuItem(
-                value: DxfUnits.meters,
-                child: Text('DXF in metres'),
-              ),
-            ],
+          IconButton(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () async {
+              await Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+              setState(() {});
+            },
           ),
         ],
       ),

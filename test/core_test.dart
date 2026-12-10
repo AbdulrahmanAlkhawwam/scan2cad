@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:room_scan_cad/core/dxf_writer.dart';
 import 'package:room_scan_cad/core/geometry.dart';
 import 'package:room_scan_cad/core/models.dart';
+import 'package:room_scan_cad/core/settings.dart';
 import 'package:room_scan_cad/core/opening_tracker.dart';
 import 'package:room_scan_cad/core/report.dart';
 import 'package:room_scan_cad/core/stairs.dart';
@@ -541,5 +542,23 @@ void main() {
     );
     final c = validateRoom(r).firstWhere((c) => c.title == 'Capture quality');
     expect(c.detail, contains('within ±0.8 cm'));
+  });
+
+  test('settings survive a save/load round trip, bad values are clamped', () {
+    final a = AppSettings()
+      ..autoDetect = false
+      ..detectLevel = 2
+      ..steadyCm = 3
+      ..defaultHeight = 2.6
+      ..units = DxfUnits.meters;
+    final b = AppSettings.fromJson(a.toJson());
+    expect(b.autoDetect, isFalse);
+    expect(b.detectThreshold, 0.25);
+    expect(b.steadyCm, 3);
+    expect(b.defaultHeight, 2.6);
+    expect(b.units, DxfUnits.meters);
+    final c = AppSettings.fromJson({'steadyCm': 50, 'defaultHeight': 'x'});
+    expect(c.steadyCm, 5);
+    expect(c.defaultHeight, 2.8);
   });
 }

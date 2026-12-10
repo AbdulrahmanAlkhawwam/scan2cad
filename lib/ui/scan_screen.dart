@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/geometry.dart';
 import '../core/models.dart';
+import '../core/settings.dart';
 import '../core/storage.dart';
 import '../core/opening_tracker.dart';
 import '../core/stairs.dart';
@@ -147,6 +148,11 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     if (_notesShown.add(n.key)) _note = n;
   }
 
+  /// Step notes can be turned off in Settings (they stay under Help).
+  void _showStepNote(ScanStep s) {
+    if (AppSettings.i.tips) _showNote(_stepNote(s));
+  }
+
   _Note _stepNote(ScanStep s) => switch (s) {
     ScanStep.floor => const _Note(
       'floor',
@@ -206,7 +212,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   final List<Stair> _stairs = [];
   _StairDraft _stair = _StairDraft();
   double? _floorY;
-  double _height = 2.8;
+  double _height = AppSettings.i.defaultHeight;
   bool _heightMeasured = false;
   bool _closed = false;
   P3? _pending; // first point of an opening / check
@@ -218,7 +224,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   String _status =
       'Step 1 · Floor: move the phone slowly over the floor to detect it…';
 
-  bool _autoDetect = true;
+  bool _autoDetect = AppSettings.i.autoDetect;
   bool? _detectorReady;
   List<Map<String, dynamic>> _boxes = const [];
   final OpeningTracker _tracker = OpeningTracker();
@@ -235,7 +241,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     final d = widget.demo;
     if (d == null) {
       WidgetsBinding.instance.addObserver(this);
-      _showNote(_stepNote(ScanStep.floor));
+      _showStepNote(ScanStep.floor);
       return;
     }
     _step = d.step;
@@ -322,7 +328,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       });
     };
     session.setAimEnabled(true);
-    session.setDetection(_autoDetect);
+    session.setDetection(_autoDetect, threshold: AppSettings.i.detectThreshold);
   }
 
   // ---------------- light / tracking ----------------
@@ -332,6 +338,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       (_aim.brightness >= 0 && _aim.brightness < 45);
 
   Future<void> _maybeAutoTorch(Aim aim) async {
+    if (!AppSettings.i.autoFlash) return;
     final dark =
         aim.failure == 'INSUFFICIENT_LIGHT' ||
         (aim.brightness >= 0 && aim.brightness < 45);
@@ -510,7 +517,10 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       _autoDetect = !_autoDetect;
       if (!_autoDetect) _boxes = const [];
     });
-    _session?.setDetection(_autoDetect);
+    _session?.setDetection(
+      _autoDetect,
+      threshold: AppSettings.i.detectThreshold,
+    );
   }
 
   // ---------------- capturing ----------------
@@ -597,6 +607,14 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       _addPoint(p, inPolygon: _aim.inPolygon, distance: _aim.distance);
       return;
     }
+    if (!AppSettings.i.steadyCheck) {
+      _addPoint(
+        p,
+        inPolygon: _heightMode || _aim.inPolygon,
+        distance: target.$2,
+      );
+      return;
+    }
     if (_samples != null) return; // already measuring this point
     // Several readings, averaged: one shaky reading can't spoil a size.
     setState(() {
@@ -607,7 +625,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   }
 
   static const _samplesNeeded = 6; // ~0.6 s of readings
-  static const _maxSpread = 0.02; // metres
+  double get _maxSpread => AppSettings.i.steadyCm / 100; // metres
   List<P3>? _samples;
   int _sampleMisses = 0;
 
@@ -936,7 +954,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   void _goTo(ScanStep s) {
     _step = s;
     _samples = null;
-    _showNote(_stepNote(s));
+    _showStepNote(s);
     _pending = null;
     _fixCorner = null;
     _status = switch (s) {
@@ -1053,6 +1071,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       wallHeight: _corners.length >= 2 && _heightMeasured ? _height : 0,
       floorY: f,
       rubberBand: _step == ScanStep.floor && !_closed && _fixCorner == null,
+      cornerFinder: AppSettings.i.cameraCorners,
       levels: [for (final q in _quality) qualityLevel(q)],
       selected: _fixCorner ?? -1,
       extraPoints: [
@@ -1100,6 +1119,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     rawPoints: [for (final c in _corners) c.plan],
     height: _height,
     heightMeasured: _heightMeasured,
+    wallThickness: AppSettings.i.wallThickness,
     openings: List.of(_openings),
     photos: List.of(_photos),
     remeasures: List.of(_checks),
@@ -1175,7 +1195,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       _tracker.candidates.clear();
       _boxes = const [];
       _closed = false;
-      _height = 2.8;
+      _height = AppSettings.i.defaultHeight;
       _heightMeasured = false;
       _notesShown.remove('floor');
       _goTo(ScanStep.floor);
