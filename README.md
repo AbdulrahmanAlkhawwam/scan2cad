@@ -31,6 +31,8 @@ them from the real app screens.
 | <img src="docs/images/screen_home.png" width="250"> | <img src="docs/images/screen_scan_floor.png" width="250"> | <img src="docs/images/screen_scan_window.png" width="250"> |
 | **Room plan (view only)** | **Edit mode with problems marked** | **Checks with one-tap fixes** |
 | <img src="docs/images/screen_plan_view.png" width="250"> | <img src="docs/images/screen_plan_edit.png" width="250"> | <img src="docs/images/screen_checks.png" width="250"> |
+| **Whole home in 3D (2D / 3D switch)** | **Unfinished scan kept as a draft** | **Settings in one place** |
+| <img src="docs/images/screen_home3d.png" width="250"> | <img src="docs/images/screen_home_draft.png" width="250"> | <img src="docs/images/screen_settings.png" width="250"> |
 | **3D room with stairs** | | |
 | <img src="docs/images/screen_view3d.png" width="250"> | | |
 
@@ -57,11 +59,16 @@ them from the real app screens.
 - **Each point measured several times**: pressing + takes 6 readings (about 0.6 s) and uses their average; if they spread more than 2 cm the point is not added ("hold still"), and the spread is shown in the room's capture check
 - **Height without a ceiling surface**: aim at the top of any wall; the height is taken where the aim meets the walls built from your floor corners
 - **Settings in one place** (gear on the home screen): door/window detection and sensitivity, camera corner suggestions, hold-still check and its limit, flash in the dark, step notes, default ceiling height and wall thickness, DXF units
+- **Whole home in 3D**: a 2D / 3D switch on the home plan shows every room in place
+  (drag to rotate, pinch to zoom); the scan's mini-map has the same switch
+- **Earlier rooms stay visible** in the camera (green outlines) while you scan the next room
+- **Object in the way**: on the floor step, if the ring lands on furniture or a wall, a red
+  warning asks to clear the corner or aim at the floor beside it, and the point is not added
 - **No duplicate points**: measuring the same corner twice is ignored
 - **Point quality colours**: green good, orange weak, red poor
 - **Automatic doors and windows** with an on-device detector (optional)
 - **Stairs**: risers, treads, width, slope, comfort rules (2R + T)
-- **Auto flash** in dark rooms, plus tips for motion and texture
+- **Auto flash** in dark rooms (can be turned off in Settings), plus tips for motion and texture
 - **Checks** on every room, each showing where the problem is on the plan,
   how to fix it, and one-tap fixes (or *Accept as is*)
 - **Safe editing**: plans are view-only until you tap **Edit**; drag corners,
@@ -82,14 +89,24 @@ a corner is wrong: Undo, or move it.
 surface, close), **orange** = weak (far or off a surface), **red** = poor. The
 ring and the **+** button take the colour of the point you are about to add.
 
-The scan is guided, in this order (step bar at the top, **Next** at the bottom):
+The scan is guided, in this order. The **progress circle** at the top shows how far
+you are (tap it when it turns into a ✓ to save the room; long-press it to jump to a
+step); **Next** is at the bottom, above the floating bar (Flash, Undo, **+**, Auto, Help).
 
-1. **Floor**: each floor corner, in order. **Green dots are suggested
-   corners** (where two detected walls meet); when the ring is near one it
-   snaps to it, but nothing is added until you press **+**. Measuring the same
+Every **+** takes several readings (about 0.6 s, the button shows the progress) and
+uses their average. If the readings move more than 2 cm the point is refused with
+"hold still": lean on a wall or door frame and press + again. The limit is in Settings.
+
+1. **Floor**: move objects away from the corners first, then measure each floor
+   corner, in order. **Green dots are suggested corners**, found where two
+   detected walls meet and in the camera picture itself; when the ring is near
+   one it snaps to it, but nothing is added until you press **+**. Measuring the same
    spot again is ignored (no duplicate points). To fix a corner, tap it on the
    mini-map and aim at its right place.
-2. **Walls**: ceiling height (top of a wall), and optionally **Check wall**
+2. **Walls**: ceiling height: aim at the top of any wall, just under the ceiling,
+   and press **+** once. The floor is already known, and the point is taken where
+   the aim meets the walls built from your corners, so no ceiling surface is
+   needed. The walls appear once the height is known. Optionally **Check wall**
    (measure a wall again; compared right away).
 3. **Doors**: found automatically (see below), or marked by hand: bottom
    corner, then the opposite top corner.
