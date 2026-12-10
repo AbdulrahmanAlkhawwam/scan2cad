@@ -44,6 +44,9 @@ class Aim {
   final String failure;
   final double brightness;
   final List<P3> hints;
+
+  /// Aim line: camera position (0-2) and unit direction (3-5).
+  final List<double>? ray;
   const Aim({
     this.hit = false,
     this.p,
@@ -54,6 +57,7 @@ class Aim {
     this.failure = 'NONE',
     this.brightness = -1,
     this.hints = const [],
+    this.ray,
   });
 
   factory Aim.fromMap(Map<String, dynamic> m) {
@@ -78,6 +82,7 @@ class Aim {
       failure: m['failure'] as String? ?? 'NONE',
       brightness: (m['brightness'] as num?)?.toDouble() ?? -1,
       hints: [for (final h in (m['hints'] as List? ?? [])) p3(h as List)],
+      ray: (m['ray'] as List?)?.map((v) => (v as num).toDouble()).toList(),
     );
   }
 }
@@ -409,6 +414,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
 
   /// 0 good, 1 weak, 2 poor, for the current aim.
   int get _aimLevel {
+    if (_heightMode && _wallPoint(_aim) != null) return 0;
     if (!_aim.hit) return 2;
     if (_snapHint != null) return 0;
     return qualityLevel(
@@ -519,6 +525,47 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// Measuring the room height (Walls step, height tool).
+  bool get _heightMode =>
+      _step == ScanStep.walls &&
+      _wallTool == WallTool.height &&
+      _fixCorner == null;
+
+  /// Where the aim line meets the room's own walls (from the floor corners),
+  /// with its distance. Works where ARCore found no surface (plain wall tops).
+  (P3, double)? _wallPoint(Aim aim) {
+    final r = aim.ray;
+    if (r == null || r.length < 6 || _corners.length < 2) return null;
+    final n = _corners.length;
+    final segs = _closed ? n : n - 1;
+    (P3, double)? best;
+    for (var i = 0; i < segs; i++) {
+      final a = _corners[i], b = _corners[(i + 1) % n];
+      final ex = b.x - a.x, ez = b.z - a.z;
+      final den = r[3] * ez - r[5] * ex;
+      if (den.abs() < 1e-6) continue;
+      final wx = a.x - r[0], wz = a.z - r[2];
+      final t = (wx * ez - wz * ex) / den;
+      final sAlong = (wx * r[5] - wz * r[3]) / den;
+      if (t < 0.3 || t > 8 || sAlong < -0.03 || sAlong > 1.03) continue;
+      if (best == null || t < best.$2) {
+        best = (P3(r[0] + t * r[3], r[1] + t * r[4], r[2] + t * r[5]), t);
+      }
+    }
+    return best;
+  }
+
+  /// The point to measure for this aim: on the room walls when measuring
+  /// the height, otherwise the ARCore surface hit.
+  (P3, double)? _targetFor(Aim aim) {
+    if (_heightMode) {
+      final w = _wallPoint(aim);
+      if (w != null) return w;
+    }
+    final p = aim.p;
+    return aim.hit && p != null ? (p, aim.distance) : null;
+  }
+
   void _addFromAim() {
     if (_note != null) setState(() => _note = null);
     final obj = _objectHeight;
@@ -536,13 +583,16 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       _addPoint(hint, inPolygon: true, distance: _aim.distance, snapped: true);
       return;
     }
-    final p = _aim.p;
-    if (!_aim.hit || p == null) {
+    final target = _targetFor(_aim);
+    if (target == null) {
       setState(
-        () => _status = 'The ring is not on a surface. Move until it appears.',
+        () => _status = _heightMode
+            ? 'Aim the ring at the top of a wall, just under the ceiling.'
+            : 'The ring is not on a surface. Move until it appears.',
       );
       return;
     }
+    final p = target.$1;
     if (widget.demo != null) {
       _addPoint(p, inPolygon: _aim.inPolygon, distance: _aim.distance);
       return;
@@ -565,8 +615,9 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   void _takeSample(Aim aim) {
     final s = _samples;
     if (s == null) return;
-    final p = aim.p;
-    if (!aim.hit || p == null) {
+    final target = _targetFor(aim);
+    final p = target?.$1;
+    if (p == null) {
       if (++_sampleMisses > 6) {
         setState(() {
           _samples = null;
@@ -587,15 +638,18 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       s.fold(0.0, (a, q) => a + q.y) / n,
       s.fold(0.0, (a, q) => a + q.z) / n,
     );
-    final spread = s
-        .map(
-          (q) => math.sqrt(
-            math.pow(q.x - mean.x, 2) +
-                math.pow(q.y - mean.y, 2) +
-                math.pow(q.z - mean.z, 2),
-          ),
-        )
-        .reduce(math.max);
+    // For the height only the up/down spread matters.
+    final spread = _heightMode
+        ? s.map((q) => (q.y - mean.y).abs()).reduce(math.max)
+        : s
+              .map(
+                (q) => math.sqrt(
+                  math.pow(q.x - mean.x, 2) +
+                      math.pow(q.y - mean.y, 2) +
+                      math.pow(q.z - mean.z, 2),
+                ),
+              )
+              .reduce(math.max);
     if (spread > _maxSpread) {
       setState(
         () => _status =
@@ -606,8 +660,8 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     }
     _addPoint(
       mean,
-      inPolygon: aim.inPolygon,
-      distance: aim.distance,
+      inPolygon: _heightMode || aim.inPolygon,
+      distance: target!.$2,
       spread: spread,
     );
   }
@@ -1246,6 +1300,12 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   String get _liveText {
     final p = _aim.p;
     if (_samples != null) return 'hold still…';
+    if (_heightMode) {
+      final t = _targetFor(_aim)?.$1;
+      final f0 = _floorY;
+      if (t == null || f0 == null) return 'aim at a wall top';
+      return 'H ${(t.y - f0).toStringAsFixed(3)} m';
+    }
     if (!_aim.hit || p == null) return '';
     final hint = _snapHint;
     if (hint != null) return '⊕ suggested corner: press +';
@@ -1909,7 +1969,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                       heroTag: 'add',
                       shape: const CircleBorder(),
                       onPressed: _addFromAim,
-                      backgroundColor: _aim.hit
+                      backgroundColor: _targetFor(_aim) != null
                           ? _levelColor(_aimLevel)
                           : Colors.grey,
                       child: _samples != null

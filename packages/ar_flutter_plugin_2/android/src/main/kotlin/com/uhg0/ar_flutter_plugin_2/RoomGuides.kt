@@ -406,6 +406,21 @@ class RoomGuides(
             payload["failure"] = camera.trackingFailureReason.name
             payload["brightness"] = brightness
             payload["hints"] = hints.map { listOf(it.x.toDouble(), it.y.toDouble(), it.z.toDouble()) }
+            // The aim line (camera through the screen centre), for measuring
+            // against the room's own walls where ARCore found no surface.
+            if (camera.trackingState == TrackingState.TRACKING) {
+                mats(camera)?.let { m ->
+                    val x = 0f
+                    val y = 0f
+                    val n = FloatArray(4)
+                    val f = FloatArray(4)
+                    Matrix.multiplyMV(n, 0, m.inv, 0, floatArrayOf(x, y, -1f, 1f), 0)
+                    Matrix.multiplyMV(f, 0, m.inv, 0, floatArrayOf(x, y, 1f, 1f), 0)
+                    val o = Float3(n[0] / n[3], n[1] / n[3], n[2] / n[3])
+                    val d = normalize(Float3(f[0] / f[3], f[1] / f[3], f[2] / f[3]) - o)
+                    payload["ray"] = listOf(o.x, o.y, o.z, d.x, d.y, d.z).map { it.toDouble() }
+                }
+            }
             channel.invokeMethod("onAim", payload)
         }
 
