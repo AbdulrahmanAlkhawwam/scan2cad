@@ -2,6 +2,7 @@ package com.uhg0.ar_flutter_plugin_2
 
 import android.opengl.Matrix
 import android.util.Log
+import com.google.ar.core.Camera
 import com.google.ar.core.Config
 import com.google.ar.core.Coordinates2d
 import com.google.ar.core.Frame
@@ -78,6 +79,16 @@ class RoomGuides(
     private var lastHintsAt = 0L
     private var knownFloorY: Float? = null
     private var guidePts: List<Float3> = emptyList()
+    private var planeFloorY: Float? = null
+
+    // ---- corners found in the camera picture (CornerFinder) ----
+    @Volatile private var cvBusy = false
+    private var lastCvAt = 0L
+    private var guidesClosed = false
+    private class CvPending(val x: Float, val y: Float, val pose: Pose, val floorY: Float)
+    @Volatile private var cvPending: CvPending? = null
+    private var cvHint: Float3? = null
+    private var cvHintAt = 0L
 
     private val engine get() = sceneView.engine
     private val mats = mutableMapOf<String, MaterialInstance>()
@@ -247,6 +258,7 @@ class RoomGuides(
             }
 
             guidePts = floor
+            guidesClosed = closed
             if (floor.isNotEmpty()) knownFloorY = floorY
             lastPoint = floor.lastOrNull()
             if (closed) lastPoint = null
@@ -402,6 +414,147 @@ class RoomGuides(
             computeHints()
         }
         runDetection(frame, now)
+        runCornerFinder(frame, now)
+    }
+
+    // ---------- corners from the camera picture ----------
+
+    private class Mats(val vp: FloatArray, val inv: FloatArray, val vw: Float, val vh: Float)
+
+    private fun mats(cam: Camera): Mats? {
+        val vw = sceneView.width.toFloat()
+        val vh = sceneView.height.toFloat()
+        if (vw <= 0 || vh <= 0) return null
+        val view = FloatArray(16)
+        val proj = FloatArray(16)
+        cam.getViewMatrix(view, 0)
+        cam.getProjectionMatrix(proj, 0, 0.05f, 100f)
+        val vp = FloatArray(16)
+        Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
+        val inv = FloatArray(16)
+        if (!Matrix.invertM(inv, 0, vp, 0)) return null
+        return Mats(vp, inv, vw, vh)
+    }
+
+    /** World point -> view pixels, or null if behind the camera. */
+    private fun toView(m: Mats, p: Float3): FloatArray? {
+        val c = FloatArray(4)
+        Matrix.multiplyMV(c, 0, m.vp, 0, floatArrayOf(p.x, p.y, p.z, 1f), 0)
+        if (c[3] <= 1e-4f) return null
+        return floatArrayOf((c[0] / c[3] + 1f) / 2f * m.vw, (1f - c[1] / c[3]) / 2f * m.vh)
+    }
+
+    /** Where the ray through view pixel (px, py) meets the floor, or null. */
+    private fun floorAt(m: Mats, px: Float, py: Float, floorY: Float): Float3? {
+        val x = 2f * px / m.vw - 1f
+        val y = 1f - 2f * py / m.vh
+        val n = FloatArray(4)
+        val f = FloatArray(4)
+        Matrix.multiplyMV(n, 0, m.inv, 0, floatArrayOf(x, y, -1f, 1f), 0)
+        Matrix.multiplyMV(f, 0, m.inv, 0, floatArrayOf(x, y, 1f, 1f), 0)
+        val o = Float3(n[0] / n[3], n[1] / n[3], n[2] / n[3])
+        val d = normalize(Float3(f[0] / f[3], f[1] / f[3], f[2] / f[3]) - o)
+        if (d.y > -0.05f) return null
+        val t = (floorY - o.y) / d.y
+        return if (t > 0f && t < 6f) o + d * t else null
+    }
+
+    private fun movedSince(a: Pose, b: Pose): Boolean {
+        val moved = length(Float3(a.tx() - b.tx(), a.ty() - b.ty(), a.tz() - b.tz()))
+        val q1 = a.rotationQuaternion
+        val q2 = b.rotationQuaternion
+        val qd = abs(q1[0] * q2[0] + q1[1] * q2[1] + q1[2] * q2[2] + q1[3] * q2[3]).coerceAtMost(1f)
+        return moved > 0.04f || Math.toDegrees(2.0 * acos(qd.toDouble())) > 3.0
+    }
+
+    /**
+     * Floor step: look for a wall/floor corner in the camera picture around
+     * the aim ring and offer it as a suggested corner (green dot).
+     */
+    private fun runCornerFinder(frame: Frame, now: Long) {
+        cvPending?.let {
+            cvPending = null
+            resolveCorner(frame, it, now)
+        }
+        if (cvHint != null && now - cvHintAt > 1500) cvHint = null
+        if (guidesClosed || cvBusy || now - lastCvAt < 250) return
+        val cam = frame.camera
+        if (cam.trackingState != TrackingState.TRACKING) return
+        val floorY = knownFloorY ?: planeFloorY ?: return
+        val m = mats(cam) ?: return
+        val aim = floorAt(m, m.vw / 2, m.vh / 2, floorY) ?: return
+        val a = toView(m, aim) ?: return
+        val u = toView(m, aim + Float3(0f, 0.3f, 0f)) ?: return
+        val img = FloatArray(4)
+        try {
+            frame.transformCoordinates2d(
+                Coordinates2d.VIEW, floatArrayOf(a[0], a[1], u[0], u[1]), Coordinates2d.IMAGE_PIXELS, img,
+            )
+        } catch (_: Exception) {
+            return
+        }
+        lastCvAt = now
+        val gray: ByteArray
+        val iw: Int
+        val ih: Int
+        val stride: Int
+        try {
+            val image = frame.acquireCameraImage()
+            try {
+                val pl = image.planes[0]
+                iw = image.width
+                ih = image.height
+                stride = pl.rowStride
+                val buf = pl.buffer
+                buf.rewind()
+                gray = ByteArray(buf.remaining())
+                buf.get(gray)
+            } finally {
+                image.close()
+            }
+        } catch (_: Exception) {
+            return
+        }
+        val pose = cam.pose
+        cvBusy = true
+        bgScope.launch {
+            try {
+                val half = (kotlin.math.min(iw, ih) * 0.19f).toInt()
+                val r = CornerFinder.find(
+                    gray, iw, ih, stride, img[0], img[1], half, img[2] - img[0], img[3] - img[1],
+                )
+                if (r != null) cvPending = CvPending(r.x, r.y, pose, floorY)
+            } catch (e: Throwable) {
+                Log.e(TAG, "corner finder", e)
+            } finally {
+                cvBusy = false
+            }
+        }
+    }
+
+    private fun resolveCorner(frame: Frame, p: CvPending, now: Long) {
+        val cam = frame.camera
+        if (movedSince(cam.pose, p.pose)) return
+        val m = mats(cam) ?: return
+        val v = FloatArray(2)
+        frame.transformCoordinates2d(Coordinates2d.IMAGE_PIXELS, floatArrayOf(p.x, p.y), Coordinates2d.VIEW, v)
+        var c = floorAt(m, v[0], v[1], p.floorY) ?: return
+        // Rugs and floor tiles: above a real corner there is wall, not more floor.
+        val camPos = Float3(cam.pose.tx(), cam.pose.ty(), cam.pose.tz())
+        val above = toView(m, c + Float3(0f, 0.15f, 0f)) ?: return
+        val floorBehind = frame.hitTest(above[0], above[1]).any {
+            val t = it.trackable
+            val hp = Float3(it.hitPose.tx(), it.hitPose.ty(), it.hitPose.tz())
+            t is Plane && t.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
+                t.trackingState == TrackingState.TRACKING &&
+                abs(hp.y - p.floorY) < 0.06f &&
+                length(hp - camPos) > length(c - camPos) + 0.12f
+        }
+        if (floorBehind) return
+        // Steady the dot: average with the last one when it is close.
+        cvHint?.let { if (length(it - c) < 0.06f) c = (it + c) * 0.5f }
+        cvHint = c
+        cvHintAt = now
     }
 
     // ---------- corner hints ----------
@@ -424,6 +577,7 @@ class RoomGuides(
             ?: planes.filter { it.type == Plane.Type.HORIZONTAL_UPWARD_FACING }
                 .minByOrNull { it.centerPose.ty() }?.centerPose?.ty()
             ?: return
+        planeFloorY = floorY
         val walls = planes.filter { it.type == Plane.Type.VERTICAL && max(it.extentX, it.extentZ) > 0.3f }
         val out = mutableListOf<Float3>()
         for (i in walls.indices) {
@@ -443,6 +597,11 @@ class RoomGuides(
                 if (out.any { length(it - p) < 0.15f }) continue
                 if (guidePts.any { length(it - p) < 0.15f }) continue
                 out.add(p)
+            }
+        }
+        cvHint?.let { h ->
+            if (!guidesClosed && out.none { length(it - h) < 0.15f } && guidePts.none { length(it - h) < 0.15f }) {
+                out.add(h)
             }
         }
         hints = out

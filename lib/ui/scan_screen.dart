@@ -148,7 +148,9 @@ class _ScanScreenState extends State<ScanScreen> {
       'Step 1 · Floor corners',
       'First move chairs, boxes and other objects away from the room corners. '
           'Move the phone slowly over the floor until it is found, then aim the ring at each '
-          'corner where the walls meet the floor and press +. After the last corner, tap "Close floor".',
+          'corner where the walls meet the floor and press +. When the ring is near a corner, a green dot '
+          'may appear on it: that is the corner found in the picture, press + to take it. '
+          'After the last corner, tap "Close floor".',
     ),
     ScanStep.walls => const _Note(
       'walls',

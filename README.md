@@ -52,7 +52,7 @@ them from the real app screens.
   the door; all rooms of the scan are placed together and the total area is added up
 - **Notes at the right moment**: each step shows a short note when it starts
   (e.g. after the floor, how to measure the wall height); the ? button shows them all
-- **Suggested corners** where two detected walls meet (you confirm with +)
+- **Suggested corners** (green dot, you confirm with +): where two detected walls meet, and from the camera picture itself: straight edges near the aim ring are traced and the point where the wall edge meets the floor lines is offered, even on plain walls. Rug and tile corners are skipped (there is floor above them, not wall)
 - **No duplicate points**: measuring the same corner twice is ignored
 - **Point quality colours**: green good, orange weak, red poor
 - **Automatic doors and windows** with an on-device detector (optional)
