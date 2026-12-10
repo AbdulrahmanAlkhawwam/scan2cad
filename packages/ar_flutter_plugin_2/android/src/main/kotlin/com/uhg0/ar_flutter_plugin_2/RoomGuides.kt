@@ -11,6 +11,7 @@ import com.google.ar.core.TrackingState
 import io.flutter.FlutterInjector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.acos
@@ -60,6 +61,7 @@ class RoomGuides(
     private var detectEnabled = false
     private var detectLoading = false
     @Volatile private var detectBusy = false
+    @Volatile private var destroyed = false
     private var lastDetectAt = 0L
     private var detThreshold = 0.35f
     private class Pending(
@@ -258,6 +260,7 @@ class RoomGuides(
     // ---------- per frame ----------
 
     fun onFrame(frame: Frame) {
+        if (destroyed) return
         if (!aimEnabled) return
         val now = System.currentTimeMillis()
 
@@ -442,7 +445,12 @@ class RoomGuides(
                     val key = FlutterInjector.instance().flutterLoader()
                         .getLookupKeyForAsset("assets/models/door_window.onnx")
                     val bytes = sceneView.context.assets.open(key).use { it.readBytes() }
-                    detector = DoorWindowDetector(bytes)
+                    val d = DoorWindowDetector(bytes)
+                    if (destroyed) {
+                        d.close() // the screen closed while loading
+                        return@launch
+                    }
+                    detector = d
                     mainScope.launch {
                         channel.invokeMethod("onDetectorStatus", mapOf("ready" to true))
                     }
@@ -499,6 +507,8 @@ class RoomGuides(
                 Log.e(TAG, "detect", e)
             } finally {
                 detectBusy = false
+                // The screen closed while this detection ran: close the model now.
+                if (destroyed) closeDetector()
             }
         }
     }
@@ -611,10 +621,17 @@ class RoomGuides(
         reticleW?.isVisible = false
     }
 
+    private fun closeDetector() {
+        val d = synchronized(this) { detector.also { detector = null } }
+        try { d?.close() } catch (_: Exception) {}
+    }
+
     fun destroy() {
+        destroyed = true
         detectEnabled = false
-        try { detector?.close() } catch (_: Exception) {}
-        detector = null
+        mainScope.cancel()
+        // A running detection still uses the model: it closes it when it ends.
+        if (!detectBusy) closeDetector()
         guideNodes.clear()
         reticle = null
         reticleW = null

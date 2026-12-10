@@ -39,6 +39,7 @@ import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.sceneview.math.Position as ScenePosition
@@ -1150,11 +1151,14 @@ class ArView(
         sessionChannel.setMethodCallHandler(null)
         objectChannel.setMethodCallHandler(null)
         anchorChannel.setMethodCallHandler(null)
-        nodesMap.clear()
+        // Stop callbacks first, then remove our nodes, and destroy the scene
+        // (Filament) last: touching nodes after sceneView.destroy() crashes.
+        mainScope.cancel()
         roomGuides.destroy()
-        sceneView.destroy()
         pointCloudNodes.toList().forEach { removePointCloudNode(it) }
         pointCloudModelInstances.clear()
+        nodesMap.clear()
+        sceneView.destroy()
     }
 
     private fun notifyError(error: String) {
