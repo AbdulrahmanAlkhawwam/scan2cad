@@ -34,6 +34,57 @@ class ProjectStore {
   }
 }
 
+/// Rooms of a scan that was interrupted (phone locked, app sent to the
+/// background and then closed by Android). Kept until added or discarded.
+class ScanDraft {
+  final List<Room> rooms;
+  final DateTime savedAt;
+  ScanDraft(this.rooms, this.savedAt);
+
+  static Future<File> _file() async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File('${dir.path}/scan_draft.json');
+  }
+
+  static Future<void> save(List<Room> rooms) async {
+    final keep = [
+      for (final r in rooms)
+        if (r.rawPoints.length >= 3) r,
+    ];
+    if (keep.isEmpty) return clear();
+    final f = await _file();
+    await f.writeAsString(
+      jsonEncode({
+        'savedAt': DateTime.now().toIso8601String(),
+        'rooms': [for (final r in keep) r.toJson()],
+      }),
+    );
+  }
+
+  static Future<ScanDraft?> load() async {
+    try {
+      final f = await _file();
+      if (!await f.exists()) return null;
+      final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+      final rooms = [
+        for (final r in j['rooms'] as List)
+          Room.fromJson(r as Map<String, dynamic>),
+      ];
+      if (rooms.isEmpty) return null;
+      return ScanDraft(rooms, DateTime.parse(j['savedAt'] as String));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> clear() async {
+    try {
+      final f = await _file();
+      if (await f.exists()) await f.delete();
+    } catch (_) {}
+  }
+}
+
 class ExportResult {
   final List<File> files;
   final String?

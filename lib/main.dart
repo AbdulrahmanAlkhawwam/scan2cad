@@ -28,7 +28,8 @@ class RoomScanApp extends StatelessWidget {
 class HomeScreen extends StatefulWidget {
   /// Shown instead of the saved project (used for README screenshots).
   final Project? demoProject;
-  const HomeScreen({super.key, this.demoProject});
+  final ScanDraft? demoDraft;
+  const HomeScreen({super.key, this.demoProject, this.demoDraft});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -38,15 +39,120 @@ class _HomeScreenState extends State<HomeScreen> {
   Project? _project;
   DxfUnits _units = DxfUnits.millimeters;
   bool _busy = false;
+  ScanDraft? _draft; // a scan interrupted when the app was closed
 
   @override
   void initState() {
     super.initState();
     if (widget.demoProject != null) {
       _project = widget.demoProject;
+      _draft = widget.demoDraft;
       return;
     }
     ProjectStore.load().then((p) => setState(() => _project = p));
+    ScanDraft.load().then((d) {
+      if (mounted) setState(() => _draft = d);
+    });
+  }
+
+  void _addDraft() {
+    final d = _draft!;
+    addScannedRooms(_project!, d.rooms);
+    _save();
+    ScanDraft.clear();
+    setState(() => _draft = null);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${d.rooms.length} room(s) from the unfinished scan added. '
+          'Open each one to check its walls.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _discardDraft() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Discard the unfinished scan?'),
+        content: const Text(
+          'Its rooms are deleted and cannot be brought back.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    ScanDraft.clear();
+    setState(() => _draft = null);
+  }
+
+  Widget _draftCard(ScanDraft d) {
+    final t = d.savedAt;
+    String two(int v) => v.toString().padLeft(2, '0');
+    final area = d.rooms.fold(0.0, (a, r) => a + r.area);
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      color: const Color(0xFFFFF4E0),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFFF5C46B)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.save_outlined, color: Color(0xFFB45309)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Unfinished scan saved as a draft',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF7C2D12),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${d.rooms.length} room(s) · ${area.toStringAsFixed(2)} m² · '
+              'saved ${two(t.day)}/${two(t.month)} ${two(t.hour)}:${two(t.minute)} '
+              'when the app was closed during the scan.',
+              style: const TextStyle(color: Color(0xFF7C2D12)),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: _discardDraft,
+                  child: const Text('Discard'),
+                ),
+                const SizedBox(width: 6),
+                FilledButton.icon(
+                  onPressed: _addDraft,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('Add to project'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _save() {
@@ -461,69 +567,78 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: p.rooms.isEmpty
-          ? _empty()
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 16),
-              children: [
-                _summary(p),
-                SizedBox(
-                  height: MediaQuery.of(context).size.height * 0.40,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: HomePlanView(
-                      project: p,
-                      onChanged: _save,
-                      onOpenRoom: _openRoom,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 16, 8),
-                  child: Text(
-                    'Rooms',
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                for (final r in p.rooms) _roomCard(p, r),
-              ],
-            ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: _busy
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: LinearProgressIndicator(),
-                )
-              : Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                        ),
-                        onPressed: _scanRoom,
-                        icon: const Icon(Icons.photo_camera_outlined),
-                        label: const Text('Scan room'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
-                        ),
-                        onPressed: p.rooms.isEmpty ? null : _createCad,
-                        icon: const Icon(Icons.architecture),
-                        label: const Text('Export CAD'),
-                      ),
-                    ),
-                  ],
-                ),
-        ),
+      body: Column(
+        children: [
+          if (_draft != null) _draftCard(_draft!),
+          Expanded(child: _body(p)),
+        ],
       ),
+      bottomNavigationBar: _bottomBar(),
     );
   }
+
+  Widget _body(Project p) => p.rooms.isEmpty
+      ? _empty()
+      : ListView(
+          padding: const EdgeInsets.only(bottom: 16),
+          children: [
+            _summary(p),
+            SizedBox(
+              height: MediaQuery.of(context).size.height * 0.40,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: HomePlanView(
+                  project: p,
+                  onChanged: _save,
+                  onOpenRoom: _openRoom,
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 16, 8),
+              child: Text(
+                'Rooms',
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            for (final r in p.rooms) _roomCard(p, r),
+          ],
+        );
+
+  Widget _bottomBar() => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: _busy
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: LinearProgressIndicator(),
+            )
+          : Row(
+              children: [
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    onPressed: _scanRoom,
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: const Text('Scan room'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    onPressed: _project!.rooms.isEmpty ? null : _createCad,
+                    icon: const Icon(Icons.architecture),
+                    label: const Text('Export CAD'),
+                  ),
+                ),
+              ],
+            ),
+    ),
+  );
 }

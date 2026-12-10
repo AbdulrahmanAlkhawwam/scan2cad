@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/geometry.dart';
 import '../core/models.dart';
+import '../core/storage.dart';
 import '../core/opening_tracker.dart';
 import '../core/stairs.dart';
 import 'plan_painter.dart';
@@ -124,7 +125,7 @@ class ScanScreen extends StatefulWidget {
   State<ScanScreen> createState() => _ScanScreenState();
 }
 
-class _ScanScreenState extends State<ScanScreen> {
+class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   static const _dupDistance = 0.15;
   static const _snapDistance = 0.2;
   String _roomId = DateTime.now().microsecondsSinceEpoch.toString();
@@ -228,6 +229,7 @@ class _ScanScreenState extends State<ScanScreen> {
     super.initState();
     final d = widget.demo;
     if (d == null) {
+      WidgetsBinding.instance.addObserver(this);
       _showNote(_stepNote(ScanStep.floor));
       return;
     }
@@ -254,6 +256,11 @@ class _ScanScreenState extends State<ScanScreen> {
 
   @override
   void dispose() {
+    if (widget.demo == null) {
+      WidgetsBinding.instance.removeObserver(this);
+      // The scan screen closed normally: its rooms went back to the project.
+      ScanDraft.clear();
+    }
     _session?.setDetection(false);
     _session?.setAimEnabled(false);
     _session?.dispose();
@@ -949,6 +956,17 @@ class _ScanScreenState extends State<ScanScreen> {
           },
       ],
     );
+  }
+
+  /// Phone locked or app sent to the background: keep the rooms as a draft,
+  /// in case Android closes the app before the scan is finished.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      ScanDraft.save([..._rooms, if (_corners.length >= 3) _currentRoom()]);
+    }
   }
 
   Room _currentRoom() => Room(

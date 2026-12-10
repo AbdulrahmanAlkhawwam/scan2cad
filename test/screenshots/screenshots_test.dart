@@ -17,6 +17,7 @@ import 'package:room_scan_cad/core/dxf_writer.dart';
 import 'package:room_scan_cad/core/home.dart';
 import 'package:room_scan_cad/core/report.dart';
 import 'package:room_scan_cad/core/models.dart';
+import 'package:room_scan_cad/core/storage.dart';
 import 'package:room_scan_cad/core/stairs.dart';
 import 'package:room_scan_cad/main.dart';
 import 'package:room_scan_cad/ui/room_screen.dart';
@@ -268,6 +269,14 @@ void main() {
 
   testWidgets('home plan', (t) async {
     await _shot(t, HomeScreen(demoProject: _demo()), 'home');
+  });
+
+  testWidgets('home with an unfinished scan draft', (t) async {
+    final p = _demo();
+    final draft = ScanDraft([
+      p.rooms.removeLast(),
+    ], DateTime(2026, 12, 10, 10, 52));
+    await _shot(t, HomeScreen(demoProject: p, demoDraft: draft), 'home_draft');
   });
 
   testWidgets('home plan in 3D', (t) async {
