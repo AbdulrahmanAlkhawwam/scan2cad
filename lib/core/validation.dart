@@ -378,17 +378,20 @@ List<Check> _validate(Room r) {
 
   // 8. Height.
   checks.add(
-    r.heightMeasured
+    r.heightMeasured || r.heightTyped
         ? Check(
             'Ceiling height',
-            'Measured in AR: ${r.height.toStringAsFixed(2)} m',
+            '${r.heightMeasured ? 'Measured in AR' : 'Typed in'}: ${r.height.toStringAsFixed(2)} m',
             CheckLevel.pass,
           )
         : Check(
             'Ceiling height',
-            'Not measured (${r.height.toStringAsFixed(2)} m entered/default)',
+            'Not measured: ${r.height.toStringAsFixed(2)} m is only a default',
             CheckLevel.warn,
-            help: 'Type the ceiling height from a tape or laser.',
+            help:
+                'This is the wall height: from the floor up to the ceiling. '
+                'Measure it with a tape or laser and tap "Enter height", or measure it '
+                'in the scan (Walls step: aim at the top of a wall, just under the ceiling, and press +).',
             fixes: [const Fix(FixKind.height)],
           ),
   );

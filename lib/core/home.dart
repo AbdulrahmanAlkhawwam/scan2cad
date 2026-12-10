@@ -134,3 +134,34 @@ bool pointInPolygon(Vec2 p, List<Vec2> poly) {
   }
   return inside;
 }
+
+/// Places [r] in the home exactly where it was scanned, relative to [anchor]
+/// (both rooms come from one AR session, so their raw points share one frame).
+void placeFromScan(Room anchor, Room r) {
+  if (anchor.rawPoints.length < 3 || r.rawPoints.length < 3) return;
+  Vec2 home(Vec2 world) => anchor.toHome(anchor.mapRaw(world));
+  double dir(Vec2 v) => math.atan2(v.y, v.x);
+  const o = Vec2(0, 0), x = Vec2(1, 0);
+  r.homeAngle = dir(home(x) - home(o)) - dir(r.mapRaw(x) - r.mapRaw(o));
+  // Match the room's centre, so a small difference in tape scale stays local.
+  final c = centroid(r.rawPoints);
+  r.homeOffset = home(c) - r.mapRaw(c).rotate(r.homeAngle);
+  r.placed = true;
+}
+
+/// Adds the rooms of one scan: the first goes next to the home (or alone),
+/// the others keep their scanned positions around it.
+void addScannedRooms(Project p, List<Room> rooms) {
+  rooms = [
+    for (final r in rooms)
+      if (r.rawPoints.length >= 3) r,
+  ];
+  if (rooms.isEmpty) return;
+  p.rooms.addAll(rooms);
+  if (rooms.length == 1) return;
+  autoPlace(p);
+  rooms.first.placed = true;
+  for (final r in rooms.skip(1)) {
+    placeFromScan(rooms.first, r);
+  }
+}

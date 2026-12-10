@@ -112,6 +112,8 @@ class ScanDemo {
   });
 }
 
+/// Scans one or more rooms in one AR session and returns them all
+/// (`List<Room>`). Rooms scanned together keep their real positions.
 class ScanScreen extends StatefulWidget {
   final String roomName;
   final ScanDemo? demo;
@@ -122,10 +124,64 @@ class ScanScreen extends StatefulWidget {
 }
 
 class _ScanScreenState extends State<ScanScreen> {
-  static const _previewHeight = 2.6;
   static const _dupDistance = 0.15;
   static const _snapDistance = 0.2;
-  final String _roomId = DateTime.now().microsecondsSinceEpoch.toString();
+  String _roomId = DateTime.now().microsecondsSinceEpoch.toString();
+  late String _roomName = widget.roomName;
+
+  /// Rooms already finished in this scan (same AR coordinates).
+  final List<Room> _rooms = [];
+
+  /// The note shown now (each note once per scan, when its moment comes).
+  _Note? _note;
+  final Set<String> _notesShown = {};
+
+  void _showNote(_Note n) {
+    if (_notesShown.add(n.key)) _note = n;
+  }
+
+  _Note _stepNote(ScanStep s) => switch (s) {
+    ScanStep.floor => const _Note(
+      'floor',
+      Icons.grid_on,
+      'Step 1 · Floor corners',
+      'Move the phone slowly over the floor until it is found. Then aim the ring at each '
+          'corner where the walls meet the floor and press +. After the last corner, tap "Close floor".',
+    ),
+    ScanStep.walls => const _Note(
+      'walls',
+      Icons.height,
+      'Step 2 · Room height',
+      'The floor is done. Now measure the wall height, from the floor up to the ceiling: '
+          'aim at the top of any wall, just under the ceiling, and press +. '
+          'The walls are drawn after that. Can\'t see the ceiling? Tap Next and type the height later in Checks.',
+    ),
+    ScanStep.doors => _Note(
+      'doors',
+      Icons.door_front_door_outlined,
+      'Step 3 · Doors',
+      _autoDetect
+          ? 'Look at each door for 1–2 seconds: it is found and added by itself. '
+                'Missed one? Aim at its bottom corner, press +, then at the opposite top corner.'
+          : 'Aim at a door\'s bottom corner and press +, then at the opposite top corner.',
+    ),
+    ScanStep.windows => _Note(
+      'windows',
+      Icons.window_outlined,
+      'Step 4 · Windows',
+      _autoDetect
+          ? 'Look at each window for 1–2 seconds: it is found by itself. '
+                'Or mark it: bottom corner, then the opposite top corner.'
+          : 'Aim at a window\'s bottom corner and press +, then at the opposite top corner.',
+    ),
+    ScanStep.stairs => const _Note(
+      'stairs',
+      Icons.stairs_outlined,
+      'Step 5 · Stairs (optional)',
+      'No stairs in this room? Tap the green ✓ circle at the top to finish. Otherwise mark the front edge of the first step: '
+          'left end, then right end, then each next step.',
+    ),
+  };
 
   ARSessionManager? _session;
   ScanStep _step = ScanStep.floor;
@@ -166,7 +222,10 @@ class _ScanScreenState extends State<ScanScreen> {
   void initState() {
     super.initState();
     final d = widget.demo;
-    if (d == null) return;
+    if (d == null) {
+      _showNote(_stepNote(ScanStep.floor));
+      return;
+    }
     _step = d.step;
     _closed = d.closed;
     _corners.addAll(d.corners);
@@ -425,6 +484,7 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   void _addFromAim() {
+    if (_note != null) setState(() => _note = null);
     final hint = _snapHint;
     if (hint != null) {
       _addPoint(hint, inPolygon: true, distance: _aim.distance, snapped: true);
@@ -525,6 +585,16 @@ class _ScanScreenState extends State<ScanScreen> {
             _height = h;
             _heightMeasured = true;
             _snap('Height ${h.toStringAsFixed(2)} m');
+            _note = null;
+            _showNote(
+              _Note(
+                'heightDone',
+                Icons.check_circle_outline,
+                'Height ${h.toStringAsFixed(2)} m · walls drawn',
+                'Check that the drawn walls sit on the real ones. If a wall looks off, use '
+                    '"Check wall" to measure it again. Then tap "Next: Doors".',
+              ),
+            );
             _status =
                 'Height = ${h.toStringAsFixed(3)} m. Optional: "Check wall" to measure a wall '
                 'again, then Next.';
@@ -696,11 +766,14 @@ class _ScanScreenState extends State<ScanScreen> {
 
   void _goTo(ScanStep s) {
     _step = s;
+    _showNote(_stepNote(s));
     _pending = null;
     _fixCorner = null;
     _status = switch (s) {
       ScanStep.floor => 'Step 1 · Floor: aim at each floor corner and press +.',
-      ScanStep.walls => 'Step 2 · Walls: aim at the top of a wall (just under the ceiling) and press +.',
+      ScanStep.walls =>
+        'Step 2 · Walls: measure the room height (floor to ceiling). Aim at the top of a wall, '
+            'just under the ceiling, and press +. The walls appear once the height is known.',
       ScanStep.doors =>
         _autoDetect
             ? 'Step 3 · Doors: look at each door for a moment, it is found automatically. '
@@ -729,6 +802,11 @@ class _ScanScreenState extends State<ScanScreen> {
           if (_corners.length >= 3) _close();
         case ScanStep.walls:
           _goTo(ScanStep.doors);
+          if (!_heightMeasured) {
+            _status =
+                'Height not measured: the room uses ${_height.toStringAsFixed(2)} m for now. '
+                'Long-press the progress circle to go back to Walls, or type it later in the room\'s Checks. $_status';
+          }
         case ScanStep.doors:
           _goTo(ScanStep.windows);
         case ScanStep.windows:
@@ -801,9 +879,8 @@ class _ScanScreenState extends State<ScanScreen> {
     _session?.setGuides(
       points: [for (final c in _corners) c.list],
       closed: _closed,
-      wallHeight: _corners.length >= 2
-          ? (_heightMeasured ? _height : _previewHeight)
-          : 0,
+      // Wall surfaces only once the real height is known (no guessed walls).
+      wallHeight: _corners.length >= 2 && _heightMeasured ? _height : 0,
       floorY: f,
       rubberBand: _step == ScanStep.floor && !_closed && _fixCorner == null,
       levels: [for (final q in _quality) qualityLevel(q)],
@@ -826,20 +903,179 @@ class _ScanScreenState extends State<ScanScreen> {
     );
   }
 
-  void _done() {
-    if (_stair.right != null) _finishStair();
-    Navigator.of(context).pop(
-      Room(
-        id: _roomId,
-        name: widget.roomName,
-        rawPoints: [for (final c in _corners) c.plan],
-        height: _height,
-        heightMeasured: _heightMeasured,
-        openings: List.of(_openings),
-        photos: List.of(_photos),
-        remeasures: List.of(_checks),
-        cornerQuality: List.of(_quality),
-        stairs: List.of(_stairs),
+  Room _currentRoom() => Room(
+    id: _roomId,
+    name: _roomName,
+    rawPoints: [for (final c in _corners) c.plan],
+    height: _height,
+    heightMeasured: _heightMeasured,
+    openings: List.of(_openings),
+    photos: List.of(_photos),
+    remeasures: List.of(_checks),
+    cornerQuality: List.of(_quality),
+    stairs: List.of(_stairs),
+  );
+
+  double get _totalArea =>
+      [..._rooms, if (_closed) _currentRoom()].fold(0.0, (a, r) => a + r.area);
+
+  /// DONE: save this room, then scan the next one or finish.
+  Future<void> _done() async {
+    if (_stair.right != null) setState(_finishStair);
+    final room = _currentRoom();
+    final count = _rooms.length + 1;
+    final next = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '${room.name} is ready · ${room.area.toStringAsFixed(2)} m²',
+                style: Theme.of(ctx).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                count == 1
+                    ? 'Scan the next room now, in the same scan: walk slowly through the door '
+                          'with the camera open, and the rooms are placed together automatically.'
+                    : '$count rooms in this scan · total ${_totalArea.toStringAsFixed(2)} m². '
+                          'They are placed together exactly as scanned.',
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () => Navigator.pop(ctx, true),
+                icon: const Icon(Icons.add_home_outlined),
+                label: const Text('Scan next room'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(ctx, false),
+                icon: const Icon(Icons.check),
+                label: Text(count == 1 ? 'Finish' : 'Finish · $count rooms'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || next == null) return;
+    if (!next) {
+      Navigator.of(context).pop([..._rooms, room]);
+      return;
+    }
+    setState(() {
+      _rooms.add(room);
+      _roomId = DateTime.now().microsecondsSinceEpoch.toString();
+      _roomName = _nextName(_roomName);
+      _corners.clear();
+      _quality.clear();
+      _openings.clear();
+      _checks.clear();
+      _photos.clear();
+      _stairs.clear();
+      _stair = _StairDraft();
+      _history.clear();
+      _fixQualityBackup.clear();
+      _tracker.candidates.clear();
+      _boxes = const [];
+      _closed = false;
+      _height = 2.8;
+      _heightMeasured = false;
+      _notesShown.remove('floor');
+      _goTo(ScanStep.floor);
+      _note = _Note(
+        'nextRoom',
+        Icons.add_home_outlined,
+        '$_roomName · next room',
+        'Walk slowly through the door with the camera open, so the rooms stay in place. '
+            'Then mark this room\'s floor corners. Grey on the map = rooms already scanned.',
+      );
+      _notesShown.add('floor');
+      _status =
+          '$_roomName · Step 1 · Floor: walk into the next room, then aim at its first floor corner '
+          'and press +. Grey on the map = rooms already scanned.';
+    });
+  }
+
+  static String _nextName(String name) {
+    final m = RegExp(r'^(.*?)(\d+)$').firstMatch(name);
+    if (m == null) return '$name 2';
+    return '${m[1]}${int.parse(m[2]!) + 1}';
+  }
+
+  /// Notes for users: what each step means and how to get good sizes.
+  void _showHelp() {
+    Widget item(IconData icon, String title, String text) => ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Text(text),
+    );
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        maxChildSize: 0.95,
+        builder: (ctx, scroll) => ListView(
+          controller: scroll,
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          children: [
+            Text('How to scan', style: Theme.of(ctx).textTheme.headlineSmall),
+            const SizedBox(height: 8),
+            item(
+              Icons.grid_on,
+              '1 · Floor',
+              'Move the phone slowly over the floor until it is found. Then aim the ring at each '
+                  'corner where the walls meet the floor and press +. Press "Close floor" after the last corner.',
+            ),
+            item(
+              Icons.height,
+              '2 · Walls = room height',
+              'The height is the wall height, from the floor up to the ceiling. Aim at the top of a '
+                  'wall, just under the ceiling, and press +. The walls are drawn only after this. '
+                  'No good view of the ceiling? Skip it and type the height later in the room\'s Checks.',
+            ),
+            item(
+              Icons.door_front_door_outlined,
+              '3 · Doors',
+              'Look at each door for a moment: it is found automatically (✨). Or mark it by hand: '
+                  'bottom corner, then the opposite top corner.',
+            ),
+            item(Icons.window_outlined, '4 · Windows', 'Same as doors.'),
+            item(
+              Icons.stairs_outlined,
+              '5 · Stairs (optional)',
+              'Mark the front edge of the first step (left end, right end), then each next step.',
+            ),
+            item(
+              Icons.add_home_outlined,
+              'More rooms in one scan',
+              'Tap the ✓ progress circle at the top, then "Scan next room". Walk slowly through the door with the camera open. '
+                  'All rooms of one scan are placed together, and the total area is added up.',
+            ),
+            const Divider(height: 28),
+            item(
+              Icons.circle,
+              'Point colours',
+              'Green = good, orange = weak (far or at an angle), red = poor: measure it again closer.',
+            ),
+            item(
+              Icons.tips_and_updates_outlined,
+              'Tips for good sizes',
+              'Good light (flash turns on by itself in the dark). Stand 1–3 m from the point. '
+                  'Plain white walls are hard for the camera: aim near edges, sockets or furniture. '
+                  'Check one wall with a tape in Checks to make the whole room exact.',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -848,7 +1084,7 @@ class _ScanScreenState extends State<ScanScreen> {
   void _onMiniMapTap(Offset pos, Size size) {
     if (_corners.isEmpty) return;
     final pts = [for (final c in _corners) c.plan];
-    final fit = PlanFit(pts, size);
+    final fit = PlanFit([...pts, for (final r in _rooms) ...r.rawPoints], size);
     var best = -1;
     var bestD = 28.0;
     for (var i = 0; i < pts.length; i++) {
@@ -918,174 +1154,142 @@ class _ScanScreenState extends State<ScanScreen> {
     final preview = _closed ? ensureCcw(livePlan) : livePlan;
     final aimColor = _levelColor(_aimLevel);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Scan: ${widget.roomName}'),
-        actions: [
-          IconButton(
-            tooltip: 'Auto doors / windows',
-            icon: Icon(
-              _autoDetect ? Icons.auto_awesome : Icons.auto_awesome_outlined,
-              color: _autoDetect ? Colors.amber : null,
-            ),
-            onPressed: _toggleAuto,
+    return PopScope(
+      // Leaving after "Scan next room" keeps the rooms already finished.
+      canPop: _rooms.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(List<Room>.of(_rooms));
+      },
+      child: Scaffold(
+        extendBodyBehindAppBar: true,
+        appBar: AppBar(
+          backgroundColor: Colors.black.withValues(alpha: 0.35),
+          foregroundColor: Colors.white,
+          titleTextStyle: Theme.of(context).appBarTheme.titleTextStyle
+              ?.copyWith(color: Colors.white, fontSize: 18),
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text(
+            _rooms.isEmpty
+                ? 'Scan: $_roomName'
+                : '$_roomName · ${_rooms.length + 1} in scan',
           ),
-          IconButton(
-            tooltip: 'Flash',
-            icon: Icon(_torch ? Icons.flash_on : Icons.flash_off),
-            onPressed: () => _setTorch(!_torch),
-          ),
-          TextButton(
-            onPressed: _closed ? _done : null,
-            child: const Text('DONE'),
-          ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          if (widget.demo != null)
-            Positioned.fill(
-              child: Image(image: widget.demo!.background, fit: BoxFit.cover),
-            )
-          else
-            ARView(
-              onARViewCreated: _onARViewCreated,
-              planeDetectionConfig: PlaneDetectionConfig.horizontalAndVertical,
-            ),
-          if (_autoDetect)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: LayoutBuilder(
-                  builder: (ctx, box) {
-                    return Stack(
-                      children: [for (final b in _boxes) _detectionBox(b, box)],
-                    );
-                  },
-                ),
+          actions: [_progressCircle(), const SizedBox(width: 8)],
+        ),
+        body: Stack(
+          children: [
+            if (widget.demo != null)
+              Positioned.fill(
+                child: Image(image: widget.demo!.background, fit: BoxFit.cover),
+              )
+            else
+              ARView(
+                onARViewCreated: _onARViewCreated,
+                planeDetectionConfig:
+                    PlaneDetectionConfig.horizontalAndVertical,
               ),
-            ),
-          // Centre crosshair + live measurement, coloured by point quality.
-          IgnorePointer(
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(height: 36),
-                  Icon(
-                    _snapHint != null ? Icons.add_circle_outline : Icons.add,
-                    size: 36,
-                    color: aimColor,
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black54,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      _liveText,
-                      style: TextStyle(
-                        color: aimColor,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Positioned(
-            top: 8,
-            left: 8,
-            right: 8,
-            child: Column(
-              children: [
-                _stepBar(),
-                Card(
-                  color: Colors.black54,
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Text(
-                      _status,
-                      style: const TextStyle(color: Colors.white, fontSize: 15),
-                    ),
-                  ),
-                ),
-                if (tip != null)
-                  Card(
-                    color: Colors.orange.shade800,
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Row(
+            if (_autoDetect)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: LayoutBuilder(
+                    builder: (ctx, box) {
+                      return Stack(
                         children: [
-                          Icon(
-                            _tooDark ? Icons.lightbulb : Icons.info,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              tip,
-                              style: const TextStyle(color: Colors.white),
-                            ),
-                          ),
+                          for (final b in _boxes) _detectionBox(b, box),
                         ],
-                      ),
-                    ),
+                      );
+                    },
                   ),
-              ],
-            ),
-          ),
-          Positioned(
-            right: 8,
-            bottom: 170,
-            width: 150,
-            height: 150,
-            child: LayoutBuilder(
-              builder: (ctx, box) {
-                final size = Size(box.maxWidth, box.maxHeight);
-                return GestureDetector(
-                  onTapUp: (d) => _onMiniMapTap(d.localPosition, size),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.88),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: _fixCorner != null
-                            ? Colors.blue
-                            : Colors.transparent,
-                        width: 2,
+                ),
+              ),
+            // Centre crosshair + live measurement, coloured by point quality.
+            IgnorePointer(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 36),
+                    Icon(
+                      _snapHint != null ? Icons.add_circle_outline : Icons.add,
+                      size: 36,
+                      color: aimColor,
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        _liveText,
+                        style: TextStyle(
+                          color: aimColor,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
-                    child: CustomPaint(
-                      size: size,
-                      painter: PlanPainter(
-                        points: preview,
-                        closed: _closed,
-                        showLabels: true,
-                        cornerLevels: _closed
-                            ? const {}
-                            : {
-                                for (var i = 0; i < _quality.length; i++)
-                                  i: qualityLevel(_quality[i]),
-                              },
-                        selectedCorner: _closed ? null : _fixCorner,
-                        openings: _closed
-                            ? placeOpenings(preview, _openings)
-                            : const [],
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              top: MediaQuery.paddingOf(context).top + kToolbarHeight + 4,
+              left: 10,
+              right: 10,
+              child: _topMessage(tip),
+            ),
+            Positioned(
+              right: 10,
+              bottom: 214,
+              width: 132,
+              height: 132,
+              child: LayoutBuilder(
+                builder: (ctx, box) {
+                  final size = Size(box.maxWidth, box.maxHeight);
+                  return GestureDetector(
+                    onTapUp: (d) => _onMiniMapTap(d.localPosition, size),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.88),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: _fixCorner != null
+                              ? Colors.blue
+                              : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                      child: CustomPaint(
+                        size: size,
+                        painter: PlanPainter(
+                          points: preview,
+                          others: [for (final r in _rooms) r.rawPoints],
+                          closed: _closed,
+                          showLabels: true,
+                          cornerLevels: _closed
+                              ? const {}
+                              : {
+                                  for (var i = 0; i < _quality.length; i++)
+                                    i: qualityLevel(_quality[i]),
+                                },
+                          selectedCorner: _closed ? null : _fixCorner,
+                          openings: _closed
+                              ? placeOpenings(preview, _openings)
+                              : const [],
+                        ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
-          Positioned(left: 0, right: 0, bottom: 0, child: _bottomBar()),
-        ],
+            Positioned(left: 0, right: 0, bottom: 0, child: _bottomBar()),
+          ],
+        ),
       ),
     );
   }
@@ -1122,136 +1326,396 @@ class _ScanScreenState extends State<ScanScreen> {
     );
   }
 
-  Widget _stepBar() {
-    return Card(
-      color: Colors.black87,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-        child: Row(
-          children: [
-            for (final s in ScanStep.values) ...[
+  bool _statusOpen = false;
+
+  /// The one message at the top: the step note if there is one, else the
+  /// status (2 lines, tap for more), plus a small tip chip.
+  Widget _topMessage(String? tip) {
+    if (_note != null) return _noteCard(_note!);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GestureDetector(
+          onTap: () => setState(() => _statusOpen = !_statusOpen),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              _status,
+              maxLines: _statusOpen ? 8 : 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 13.5),
+            ),
+          ),
+        ),
+        if (tip != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.orange.shade800.withValues(alpha: 0.9),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _tooDark ? Icons.lightbulb : Icons.info_outline,
+                    color: Colors.white,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      tip,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _noteCard(_Note n) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(14),
+        border: Border(left: BorderSide(color: cs.primary, width: 4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(n.icon, color: cs.primary, size: 20),
+              const SizedBox(width: 8),
               Expanded(
-                child: InkWell(
-                  onTap: (s == ScanStep.floor || _closed)
-                      ? () => setState(() => _goTo(s))
-                      : null,
-                  child: Column(
-                    children: [
-                      CircleAvatar(
-                        radius: 12,
-                        backgroundColor: s == _step
-                            ? Colors.amber
-                            : (s.index < _step.index ||
-                                      (_closed && s == ScanStep.floor)
-                                  ? Colors.green
-                                  : Colors.white24),
-                        child: Text(
-                          '${s.index + 1}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.black,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _stepNames[s.index],
-                        style: TextStyle(
-                          color: s == _step ? Colors.amber : Colors.white70,
-                          fontSize: 11,
-                          fontWeight: s == _step
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                        ),
-                      ),
-                    ],
+                child: Text(
+                  n.title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                    color: Colors.black87,
                   ),
                 ),
               ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  minimumSize: const Size(0, 32),
+                ),
+                onPressed: () => setState(() => _note = null),
+                child: const Text('Got it'),
+              ),
             ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Text(
+              n.text,
+              style: const TextStyle(fontSize: 13, color: Colors.black87),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Progress through the 5 steps. Tap: finish the room (once the floor is
+  /// closed). Long-press: go back to a step.
+  Widget _progressCircle() {
+    final done = _step.index + (_closed ? 1 : 0);
+    final ready = _closed;
+    return Tooltip(
+      message: ready
+          ? 'Finish room (long-press: go to a step)'
+          : 'Step ${_step.index + 1} of 5',
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () {
+          if (ready) {
+            _done();
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Mark the floor corners and tap "Close floor" first.',
+                ),
+              ),
+            );
+          }
+        },
+        onLongPress: ready ? _pickStep : null,
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              SizedBox(
+                width: 40,
+                height: 40,
+                child: CircularProgressIndicator(
+                  value: done / 5,
+                  strokeWidth: 4,
+                  backgroundColor: Colors.white24,
+                  color: ready ? const Color(0xFF22C55E) : Colors.white,
+                  strokeCap: StrokeCap.round,
+                ),
+              ),
+              ready
+                  ? const Icon(Icons.check, size: 22, color: Color(0xFF22C55E))
+                  : Text(
+                      '${_step.index + 1}/5',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Long-press on the progress circle: jump back to a step.
+  Future<void> _pickStep() async {
+    final s = await showModalBottomSheet<ScanStep>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final s in ScanStep.values)
+              ListTile(
+                leading: Icon(
+                  s == _step
+                      ? Icons.radio_button_checked
+                      : (s.index < _step.index || s == ScanStep.floor
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked),
+                ),
+                title: Text('${s.index + 1} · ${_stepNames[s.index]}'),
+                onTap: () => Navigator.pop(ctx, s),
+              ),
           ],
+        ),
+      ),
+    );
+    if (s != null && mounted) setState(() => _goTo(s));
+  }
+
+  Widget _pill(Widget child) => Container(
+    margin: const EdgeInsets.only(bottom: 6),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+    decoration: BoxDecoration(
+      color: Colors.black.withValues(alpha: 0.6),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: DefaultTextStyle.merge(
+      style: const TextStyle(color: Colors.white, fontSize: 13),
+      child: child,
+    ),
+  );
+
+  Widget _barButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+    bool active = false,
+    Color activeColor = Colors.amber,
+  }) {
+    final c = active ? activeColor : Colors.white;
+    return Tooltip(
+      message: label,
+      child: InkResponse(
+        onTap: onPressed,
+        radius: 30,
+        child: SizedBox(
+          width: 60,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: c, size: 26),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(color: c, fontSize: 11),
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _bottomBar() {
-    return Container(
-      color: Colors.black87,
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (_step == ScanStep.walls)
-            Wrap(
-              spacing: 8,
-              children: [
-                ChoiceChip(
-                  label: Text(
-                    _heightMeasured
-                        ? 'Height ${_height.toStringAsFixed(2)} m'
-                        : 'Height',
+    final count = _step == ScanStep.doors || _step == ScanStep.windows
+        ? _openings
+              .where(
+                (o) =>
+                    o.type ==
+                    (_step == ScanStep.doors
+                        ? OpeningType.door
+                        : OpeningType.window),
+              )
+              .length
+        : 0;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_step == ScanStep.walls)
+              Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: Text(
+                      _heightMeasured
+                          ? 'Height ${_height.toStringAsFixed(2)} m'
+                          : 'Height',
+                    ),
+                    selected: _wallTool == WallTool.height,
+                    onSelected: (_) => setState(() {
+                      _wallTool = WallTool.height;
+                      _pending = null;
+                      _status =
+                          'Aim at the top of a wall, just under the ceiling.';
+                    }),
                   ),
-                  selected: _wallTool == WallTool.height,
-                  onSelected: (_) => setState(() {
-                    _wallTool = WallTool.height;
-                    _pending = null;
-                    _status =
-                        'Aim at the top of a wall, just under the ceiling.';
-                  }),
-                ),
-                ChoiceChip(
-                  label: Text('Check wall (${_checks.length})'),
-                  selected: _wallTool == WallTool.check,
-                  onSelected: (_) => setState(() {
-                    _wallTool = WallTool.check;
-                    _pending = null;
-                    _status = 'Check: measure a wall again, corner to corner.';
-                  }),
-                ),
-              ],
-            ),
-          if (_step == ScanStep.stairs && _stairs.isNotEmpty)
-            Text(
-              '${_stairs.length} stair(s) saved',
-              style: const TextStyle(color: Colors.white70),
-            ),
-          if (_step == ScanStep.doors || _step == ScanStep.windows)
-            Text(
-              '${_openings.where((o) => o.type == (_step == ScanStep.doors ? OpeningType.door : OpeningType.window)).length} '
-              '${_step == ScanStep.doors ? 'door(s)' : 'window(s)'} · '
-              '${_autoDetect ? 'auto-detect ON' : 'auto-detect OFF'}',
-              style: const TextStyle(color: Colors.white70),
-            ),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              IconButton.filledTonal(
-                onPressed: _undo,
-                icon: const Icon(Icons.undo),
-                tooltip: 'Undo',
+                  ChoiceChip(
+                    label: Text('Check wall (${_checks.length})'),
+                    selected: _wallTool == WallTool.check,
+                    onSelected: (_) => setState(() {
+                      _wallTool = WallTool.check;
+                      _pending = null;
+                      _status =
+                          'Check: measure a wall again, corner to corner.';
+                    }),
+                  ),
+                ],
               ),
-              SizedBox(
-                width: 72,
-                height: 72,
-                child: FloatingActionButton(
-                  heroTag: 'add',
-                  onPressed: _addFromAim,
-                  backgroundColor: _aim.hit
-                      ? _levelColor(_aimLevel)
-                      : Colors.grey,
-                  child: const Icon(Icons.add, size: 40, color: Colors.black),
+            if (_step == ScanStep.stairs && _stairs.isNotEmpty)
+              _pill(Text('${_stairs.length} stair(s) saved')),
+            if (_rooms.isNotEmpty)
+              _pill(
+                Text(
+                  '${_rooms.length} room(s) done · total ${_totalArea.toStringAsFixed(2)} m²',
                 ),
               ),
-              FilledButton(
-                onPressed: _canNext ? _next : null,
-                child: Text(_nextLabel),
+            if (_step == ScanStep.doors || _step == ScanStep.windows)
+              _pill(
+                Text(
+                  '$count ${_step == ScanStep.doors ? 'door(s)' : 'window(s)'}',
+                ),
               ),
-            ],
-          ),
-        ],
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    minimumSize: const Size(0, 44),
+                  ),
+                  onPressed: _canNext ? _next : null,
+                  icon: const Icon(Icons.arrow_forward),
+                  label: Text(_nextLabel),
+                ),
+              ),
+            ),
+            // Floating bar.
+            Container(
+              height: 84,
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.78),
+                borderRadius: BorderRadius.circular(42),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black45,
+                    blurRadius: 16,
+                    offset: Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _barButton(
+                    icon: _torch ? Icons.flash_on : Icons.flash_off,
+                    label: 'Flash',
+                    active: _torch,
+                    onPressed: () => _setTorch(!_torch),
+                  ),
+                  _barButton(icon: Icons.undo, label: 'Undo', onPressed: _undo),
+                  SizedBox(
+                    width: 66,
+                    height: 66,
+                    child: FloatingActionButton(
+                      heroTag: 'add',
+                      shape: const CircleBorder(),
+                      onPressed: _addFromAim,
+                      backgroundColor: _aim.hit
+                          ? _levelColor(_aimLevel)
+                          : Colors.grey,
+                      child: const Icon(
+                        Icons.add,
+                        size: 38,
+                        color: Colors.black,
+                      ),
+                    ),
+                  ),
+                  _barButton(
+                    icon: _autoDetect
+                        ? Icons.auto_awesome
+                        : Icons.auto_awesome_outlined,
+                    label: _autoDetect ? 'Auto ON' : 'Auto OFF',
+                    active: _autoDetect,
+                    onPressed: _toggleAuto,
+                  ),
+                  _barButton(
+                    icon: Icons.help_outline,
+                    label: 'Help',
+                    onPressed: _showHelp,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
+
+/// A short note shown when its step starts.
+class _Note {
+  final String key, title, text;
+  final IconData icon;
+  const _Note(this.key, this.icon, this.title, this.text);
 }

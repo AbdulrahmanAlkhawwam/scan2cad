@@ -151,6 +151,9 @@ class Room {
   List<Vec2> rawPoints;
   double height;
   bool heightMeasured;
+
+  /// The height was typed in from a tape or laser (counts as checked).
+  bool heightTyped;
   double wallThickness;
 
   /// Snap nearly-square corners to exact 90° ("regular" room).
@@ -180,6 +183,7 @@ class Room {
     required this.rawPoints,
     this.height = 2.8,
     this.heightMeasured = false,
+    this.heightTyped = false,
     this.wallThickness = 0.2,
     this.regularize = true,
     List<Opening>? openings,
@@ -411,6 +415,7 @@ class Room {
     'rawPoints': rawPoints.map((p) => p.toJson()).toList(),
     'height': height,
     'heightMeasured': heightMeasured,
+    'heightTyped': heightTyped,
     'wallThickness': wallThickness,
     'regularize': regularize,
     'openings': openings.map((o) => o.toJson()).toList(),
@@ -438,6 +443,7 @@ class Room {
     rawPoints: _list(j['rawPoints'], Vec2.fromJson),
     height: (j['height'] as num).toDouble(),
     heightMeasured: j['heightMeasured'] as bool? ?? false,
+    heightTyped: j['heightTyped'] as bool? ?? false,
     wallThickness: (j['wallThickness'] as num?)?.toDouble() ?? 0.2,
     regularize: j['regularize'] as bool? ?? true,
     openings: _list(j['openings'], Opening.fromJson),

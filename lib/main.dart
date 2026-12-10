@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/dxf_writer.dart';
+import 'core/home.dart';
 import 'core/models.dart';
 import 'core/storage.dart';
 import 'core/validation.dart';
@@ -55,23 +56,38 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _scanRoom() async {
-    final room = await Navigator.of(context).push<Room>(
+    final p = _project!;
+    final scanned = await Navigator.of(context).push<List<Room>>(
       MaterialPageRoute(
-        builder: (_) =>
-            ScanScreen(roomName: 'Room ${_project!.rooms.length + 1}'),
+        builder: (_) => ScanScreen(roomName: 'Room ${p.rooms.length + 1}'),
       ),
     );
-    if (room != null && room.rawPoints.length >= 3) {
-      _project!.rooms.add(room);
-      _save();
-      if (!mounted) return;
-      // Step by step: open the new room on its 2D plan first.
-      final deleted = await _openRoom(room);
-      if (deleted || !mounted || _project!.rooms.length < 2) return;
-      // Then put it into the home: suggest the matching door.
-      if (await showJoinDialog(context, _project!, room, suggestion: true))
-        _save();
+    final rooms = [
+      for (final r in scanned ?? const <Room>[])
+        if (r.rawPoints.length >= 3) r,
+    ];
+    if (rooms.isEmpty) return;
+    addScannedRooms(p, rooms);
+    _save();
+    if (!mounted) return;
+    if (rooms.length > 1) {
+      // Several rooms from one scan: already placed together.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${rooms.length} rooms added and placed as scanned · '
+            'home total ${p.totalArea.toStringAsFixed(2)} m²',
+          ),
+        ),
+      );
+      return;
     }
+    final room = rooms.single;
+    // Step by step: open the new room on its 2D plan first.
+    final deleted = await _openRoom(room);
+    if (deleted || !mounted || p.rooms.length < 2) return;
+    // Then put it into the home: suggest the matching door.
+    if (await showJoinDialog(context, p, room, suggestion: true)) _save();
   }
 
   /// Opens a room; returns true if the user deleted it there.

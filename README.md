@@ -48,6 +48,10 @@ them from the real app screens.
 
 - **Guided scan**: Floor → Walls → Doors → Windows → Stairs, with lines,
   expected wall surfaces and live distances drawn on the camera
+- **Several rooms in one scan**: tap the ✓ progress circle → *Scan next room* and walk through
+  the door; all rooms of the scan are placed together and the total area is added up
+- **Notes at the right moment**: each step shows a short note when it starts
+  (e.g. after the floor, how to measure the wall height); the ? button shows them all
 - **Suggested corners** where two detected walls meet (you confirm with +)
 - **No duplicate points**: measuring the same corner twice is ignored
 - **Point quality colours**: green good, orange weak, red poor

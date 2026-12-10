@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -468,5 +470,46 @@ void main() {
     expect(r.cleanUp(), 2);
     expect(r.points.length, 4);
     expect(r.area, closeTo(12, 0.15));
+  });
+
+  test('a typed ceiling height clears the height check', () {
+    final r = sampleRoom()
+      ..heightMeasured = false
+      ..heightTyped = false;
+    Check h() => validateRoom(r).firstWhere((c) => c.title == 'Ceiling height');
+    expect(h().level, CheckLevel.warn);
+    r
+      ..height = 2.65
+      ..heightTyped = true;
+    expect(h().level, CheckLevel.pass);
+    expect(Room.fromJson(r.toJson()).heightTyped, true);
+  });
+
+  test('rooms from one scan are placed together as scanned', () {
+    const a = 0.35; // the scan is at an angle in AR space
+    List<Vec2> rot(List<Vec2> p) => [for (final v in p) v.rotate(a) + const Vec2(1.5, -2)];
+    final living = Room(
+      name: 'Living',
+      rawPoints: rot(const [Vec2(0, 0), Vec2(5, 0), Vec2(5, 4), Vec2(0, 4)]),
+    );
+    final kitchen = Room(
+      name: 'Kitchen',
+      rawPoints: rot(const [Vec2(5.2, 0), Vec2(8.2, 0), Vec2(8.2, 3), Vec2(5.2, 3)]),
+    );
+    final p = Project(name: 'x', rooms: []);
+    addScannedRooms(p, [living, kitchen]);
+    expect(p.rooms.length, 2);
+    expect(kitchen.placed, true);
+    // Every kitchen corner lands where the living room's frame puts that world point.
+    for (final w in kitchen.rawPoints) {
+      final viaKitchen = kitchen.toHome(kitchen.mapRaw(w));
+      final viaLiving = living.toHome(living.mapRaw(w));
+      expect((viaKitchen - viaLiving).length, lessThan(0.01));
+    }
+    // The 20 cm wall between them is kept.
+    final gap = kitchen.homePoints.map((v) => v.x).reduce(math.min) -
+        living.homePoints.map((v) => v.x).reduce(math.max);
+    expect(gap, closeTo(0.2, 0.02));
+    expect(p.totalArea, closeTo(20 + 9, 0.01));
   });
 }

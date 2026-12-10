@@ -61,7 +61,11 @@ class PlanPainter extends CustomPainter {
   final Color color;
   final bool showCorners;
 
+  /// Other rooms drawn faintly in the same coordinates (scan mini-map).
+  final List<List<Vec2>> others;
+
   PlanPainter({
+    this.others = const [],
     required this.points,
     this.closed = true,
     this.openings = const [],
@@ -83,7 +87,23 @@ class PlanPainter extends CustomPainter {
     if (points.isEmpty) return;
     // Thumbnails (room cards) need a small margin and thinner lines.
     final small = size.shortestSide < 120;
-    final tr = small ? PlanFit(points, size, pad: 3) : PlanFit(points, size);
+    final all = others.isEmpty
+        ? points
+        : [...points, for (final o in others) ...o];
+    final tr = small ? PlanFit(all, size, pad: 3) : PlanFit(all, size);
+    if (others.isNotEmpty) {
+      final ghost = Paint()..color = Colors.grey.withValues(alpha: 0.25);
+      final edge = Paint()
+        ..color = Colors.grey
+        ..strokeWidth = 1.5
+        ..style = PaintingStyle.stroke;
+      for (final o in others) {
+        if (o.length < 3) continue;
+        final path = Path()..addPolygon([for (final v in o) tr(v)], true);
+        canvas.drawPath(path, ghost);
+        canvas.drawPath(path, edge);
+      }
+    }
 
     final wall = Paint()
       ..color = color

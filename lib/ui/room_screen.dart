@@ -108,6 +108,7 @@ class _RoomScreenState extends State<RoomScreen> {
       ..rawPoints = back.rawPoints
       ..height = back.height
       ..heightMeasured = back.heightMeasured
+      ..heightTyped = back.heightTyped
       ..wallThickness = back.wallThickness
       ..regularize = back.regularize
       ..openings = back.openings
@@ -544,7 +545,11 @@ class _RoomScreenState extends State<RoomScreen> {
               ListTile(
                 title: const Text('Ceiling height'),
                 subtitle: Text(
-                  r.heightMeasured ? 'measured in AR' : 'not measured',
+                  r.heightMeasured
+                      ? 'measured in AR'
+                      : r.heightTyped
+                      ? 'typed in (tape / laser)'
+                      : 'not measured: tap Edit, then here to type it',
                 ),
                 trailing: Text(
                   '${r.height.toStringAsFixed(3)} m',
@@ -557,7 +562,12 @@ class _RoomScreenState extends State<RoomScreen> {
                     ? null
                     : () async {
                         final v = await _askNumber('Ceiling height', r.height);
-                        if (v != null && v > 0) _edit(() => r.height = v);
+                        if (v != null && v > 0)
+                          _edit(
+                            () => r
+                              ..height = v
+                              ..heightTyped = true,
+                          );
                       },
               ),
               ListTile(
@@ -725,7 +735,12 @@ class _RoomScreenState extends State<RoomScreen> {
         await _tapeFor(f.target ?? 0);
       case FixKind.height:
         final v = await _askNumber('Ceiling height', r.height);
-        if (v != null && v > 0) _edit(() => r.height = v);
+        if (v != null && v > 0)
+          _edit(
+            () => r
+              ..height = v
+              ..heightTyped = true,
+          );
       case FixKind.squaringOff:
         _edit(() => r.regularize = false);
       case FixKind.deleteCorner:
