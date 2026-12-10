@@ -98,6 +98,8 @@ class RoomGuides(
     private val reticleWeak get() = mat("retWeak", Float4(1f, 0.6f, 0.1f, 0.75f))
     private val rubberMat get() = mat("rubber", Float4(1f, 0.9f, 0.2f, 1f))
     private val hintMat get() = mat("hint", Float4(0.15f, 1f, 0.35f, 0.65f))
+    private val doneLineMat get() = mat("doneLine", Float4(0.2f, 0.85f, 0.45f, 1f))
+    private val doneWallMat get() = mat("doneWall", Float4(0.2f, 0.85f, 0.45f, 0.16f))
 
     // ---------- geometry helpers ----------
 
@@ -157,6 +159,32 @@ class RoomGuides(
             val selected = call.argument<Number>("selected")?.toInt() ?: -1
             val extra = (call.argument<List<Any>>("extraPoints") ?: emptyList()).map { f3(it) }
             val extraLines = call.argument<Boolean>("extraLines") ?: false
+            val others = call.argument<List<Map<String, Any>>>("others") ?: emptyList()
+
+            // Rooms already finished in this scan stay visible (green).
+            for (o in others) {
+                val op = ((o["points"] as? List<Any>) ?: emptyList()).map { f3(it) }
+                    .map { Float3(it.x, floorY, it.z) }
+                val oh = ((o["height"] as? Number) ?: 0).toFloat()
+                for (i in op.indices) {
+                    val a = op[i]
+                    val b = op[(i + 1) % op.size]
+                    add(segment(a, b, 0.006f, doneLineMat))
+                    if (oh > 0.05f) {
+                        val d = b - a
+                        val len = length(d)
+                        if (len > 0.02f) {
+                            val theta = atan2(-d.z, d.x)
+                            add(CubeNode(engine = engine, size = Float3(len, oh, 0.004f), materialInstance = doneWallMat).apply {
+                                position = (a + b) * 0.5f + Float3(0f, oh / 2f, 0f)
+                                quaternion = Quaternion(0f, sin(theta / 2f), 0f, cos(theta / 2f))
+                            })
+                        }
+                        val up = Float3(0f, oh, 0f)
+                        add(segment(a + up, b + up, 0.004f, doneLineMat))
+                    }
+                }
+            }
 
             // Snap everything to the floor level for a clean outline.
             val floor = pts.map { Float3(it.x, floorY, it.z) }

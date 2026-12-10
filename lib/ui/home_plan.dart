@@ -7,6 +7,7 @@ import '../core/home.dart';
 import '../core/models.dart';
 import '../core/validation.dart';
 import 'plan_painter.dart';
+import 'room_3d_view.dart';
 import 'theme.dart';
 
 /// The whole home: every room where it sits. Tap a room to select it, drag
@@ -29,6 +30,49 @@ class HomePlanView extends StatefulWidget {
 class _HomePlanViewState extends State<HomePlanView> {
   Room? _sel;
   PlanFit? _dragFit; // frozen while dragging so the view doesn't rescale
+  bool _three = false; // 3D view of the whole home
+
+  Widget _viewSwitch() {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final three in [false, true])
+            GestureDetector(
+              onTap: () => setState(() {
+                _three = three;
+                _sel = null;
+              }),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: _three == three ? cs.primary : Colors.transparent,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Text(
+                  three ? '3D' : '2D',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    color: _three == three ? cs.onPrimary : cs.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   Project get p => widget.project;
 
@@ -48,65 +92,71 @@ class _HomePlanViewState extends State<HomePlanView> {
             title: Text(
               'Home plan · ${rooms.length} room(s) · ${homeArea(p).toStringAsFixed(2)} m²',
             ),
+            trailing: rooms.isEmpty ? null : _viewSwitch(),
             subtitle: Text(
-              rooms.length < 2
+              _three
+                  ? 'Whole home in 3D: drag to rotate, pinch to zoom.'
+                  : rooms.length < 2
                   ? 'Scan more rooms: they are joined here into one home.'
                   : (joined == rooms.length
                         ? 'All rooms joined. Tap a room to select, drag to move.'
                         : '${rooms.length - joined} room(s) not joined yet: select one, then "Join by door".'),
             ),
           ),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (ctx, box) {
-                final size = Size(box.maxWidth, box.maxHeight);
-                final all = [for (final r in rooms) ...r.homePoints];
-                if (all.isEmpty) return const SizedBox();
-                final fit = _dragFit ?? PlanFit(all, size);
-                return GestureDetector(
-                  onTapUp: (d) => setState(
-                    () => _sel = roomAt(p, _toPlan(fit, d.localPosition)),
-                  ),
-                  onDoubleTapDown: (d) {
-                    final r = roomAt(p, _toPlan(fit, d.localPosition));
-                    if (r != null) widget.onOpenRoom(r);
-                  },
-                  onPanStart: (d) {
-                    final r = roomAt(p, _toPlan(fit, d.localPosition));
-                    setState(() {
-                      _sel = r;
-                      _dragFit = r == null ? null : fit;
-                    });
-                  },
-                  onPanUpdate: (d) {
-                    final r = _sel;
-                    if (r == null || _dragFit == null) return;
-                    setState(() {
-                      r.homeOffset =
-                          r.homeOffset +
-                          Vec2(d.delta.dx / fit.s, -d.delta.dy / fit.s);
-                      r.placed = true;
-                    });
-                  },
-                  onPanEnd: (_) {
-                    if (_dragFit == null) return;
-                    final r = _sel!;
-                    // 5 cm grid keeps positions tidy.
-                    r.homeOffset = Vec2(
-                      (r.homeOffset.x * 20).round() / 20,
-                      (r.homeOffset.y * 20).round() / 20,
-                    );
-                    setState(() => _dragFit = null);
-                    widget.onChanged();
-                  },
-                  child: CustomPaint(
-                    size: size,
-                    painter: _HomePainter(rooms, fit, _sel),
-                  ),
-                );
-              },
+          if (_three)
+            Expanded(child: Home3DView(project: p))
+          else
+            Expanded(
+              child: LayoutBuilder(
+                builder: (ctx, box) {
+                  final size = Size(box.maxWidth, box.maxHeight);
+                  final all = [for (final r in rooms) ...r.homePoints];
+                  if (all.isEmpty) return const SizedBox();
+                  final fit = _dragFit ?? PlanFit(all, size);
+                  return GestureDetector(
+                    onTapUp: (d) => setState(
+                      () => _sel = roomAt(p, _toPlan(fit, d.localPosition)),
+                    ),
+                    onDoubleTapDown: (d) {
+                      final r = roomAt(p, _toPlan(fit, d.localPosition));
+                      if (r != null) widget.onOpenRoom(r);
+                    },
+                    onPanStart: (d) {
+                      final r = roomAt(p, _toPlan(fit, d.localPosition));
+                      setState(() {
+                        _sel = r;
+                        _dragFit = r == null ? null : fit;
+                      });
+                    },
+                    onPanUpdate: (d) {
+                      final r = _sel;
+                      if (r == null || _dragFit == null) return;
+                      setState(() {
+                        r.homeOffset =
+                            r.homeOffset +
+                            Vec2(d.delta.dx / fit.s, -d.delta.dy / fit.s);
+                        r.placed = true;
+                      });
+                    },
+                    onPanEnd: (_) {
+                      if (_dragFit == null) return;
+                      final r = _sel!;
+                      // 5 cm grid keeps positions tidy.
+                      r.homeOffset = Vec2(
+                        (r.homeOffset.x * 20).round() / 20,
+                        (r.homeOffset.y * 20).round() / 20,
+                      );
+                      setState(() => _dragFit = null);
+                      widget.onChanged();
+                    },
+                    child: CustomPaint(
+                      size: size,
+                      painter: _HomePainter(rooms, fit, _sel),
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
           if (_sel != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),

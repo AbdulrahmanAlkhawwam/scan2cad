@@ -270,6 +270,18 @@ void main() {
     await _shot(t, HomeScreen(demoProject: _demo()), 'home');
   });
 
+  testWidgets('home plan in 3D', (t) async {
+    await _shot(
+      t,
+      HomeScreen(demoProject: _demo()),
+      'home3d',
+      act: (t) async {
+        await t.tap(find.text('3D'));
+        await t.pumpAndSettle();
+      },
+    );
+  });
+
   testWidgets('living room plan, view only', (t) async {
     final p = _demo();
     await _shot(t, RoomScreen(room: p.rooms[0], onChanged: () {}), 'plan_view');

@@ -138,9 +138,9 @@ class ARSessionManager {
   }
 
   //Show or hide planes
-  void showPlanes(bool showPlanes){
+  void showPlanes(bool showPlanes) {
     _channel.invokeMethod<void>('showPlanes', {
-    "showPlanes": showPlanes,
+      "showPlanes": showPlanes,
     });
   }
 
@@ -154,14 +154,13 @@ class ARSessionManager {
           if (onError != null) {
             onError!(call.arguments[0]);
             print(call.arguments);
-          }
-          else{
+          } else {
             ScaffoldMessenger.of(buildContext).showSnackBar(SnackBar(
                 content: Text(call.arguments[0]),
                 action: SnackBarAction(
                     label: 'HIDE',
-                    onPressed:
-                    ScaffoldMessenger.of(buildContext).hideCurrentSnackBar)));
+                    onPressed: ScaffoldMessenger.of(buildContext)
+                        .hideCurrentSnackBar)));
           }
           break;
         case 'onPlaneOrPointTap':
@@ -193,7 +192,8 @@ class ARSessionManager {
           onDetections?.call(Map<String, dynamic>.from(call.arguments as Map));
           break;
         case 'onDetectorStatus':
-          onDetectorStatus?.call(Map<String, dynamic>.from(call.arguments as Map));
+          onDetectorStatus
+              ?.call(Map<String, dynamic>.from(call.arguments as Map));
           break;
         case 'onTrackingFailure':
           onTrackingFailure?.call(call.arguments as String?);
@@ -235,7 +235,6 @@ class ARSessionManager {
     });
   }
 
-
   /// Dispose the AR view on the platforms to pause the scenes and disconnect the platform handlers.
   /// You should call this before removing the AR view to prevent out of memory erros
   dispose() async {
@@ -263,6 +262,7 @@ class ARSessionManager {
     int selected = -1,
     List<List<double>> extraPoints = const [],
     bool extraLines = false,
+    List<Map<String, dynamic>> others = const [],
   }) async {
     try {
       await _channel.invokeMethod<void>('setGuides', {
@@ -276,6 +276,7 @@ class ARSessionManager {
         'selected': selected,
         'extraPoints': extraPoints,
         'extraLines': extraLines,
+        'others': others,
       });
     } catch (e) {
       if (debug) print('setGuides failed: $e');
@@ -292,7 +293,8 @@ class ARSessionManager {
   /// RoomScan: automatic door / window detection on/off.
   Future<void> setDetection(bool enabled, {double threshold = 0.35}) async {
     try {
-      await _channel.invokeMethod<void>('setDetection', {'enabled': enabled, 'threshold': threshold});
+      await _channel.invokeMethod<void>(
+          'setDetection', {'enabled': enabled, 'threshold': threshold});
     } catch (_) {}
   }
 

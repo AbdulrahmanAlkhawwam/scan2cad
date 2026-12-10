@@ -927,6 +927,16 @@ class _ScanScreenState extends State<ScanScreen> {
         for (final n in d.noses) n.list,
       ],
       extraLines: true,
+      // Rooms already finished in this scan stay visible in the camera.
+      others: [
+        for (final r in _rooms)
+          {
+            'points': [
+              for (final v in r.rawPoints) [v.x, f, -v.y],
+            ],
+            'height': r.heightMeasured ? r.height : 0.0,
+          },
+      ],
       openings: [
         for (final o in _openings)
           {
@@ -1029,12 +1039,12 @@ class _ScanScreenState extends State<ScanScreen> {
         Icons.add_home_outlined,
         '$_roomName · next room',
         'Walk slowly through the door with the camera open, so the rooms stay in place. '
-            'Then mark this room\'s floor corners. Grey on the map = rooms already scanned.',
+            'Then mark this room\'s floor corners. Rooms already scanned stay green in the camera and grey on the map.',
       );
       _notesShown.add('floor');
       _status =
           '$_roomName · Step 1 · Floor: walk into the next room, then aim at its first floor corner '
-          'and press +. Grey on the map = rooms already scanned.';
+          'and press +. Rooms already scanned stay green in the camera and grey on the map.';
     });
   }
 
