@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../core/dxf_writer.dart';
+import '../core/i18n.dart';
 import '../core/settings.dart';
+import '../main.dart' show languageChanged;
 
 /// All app options in one place. Changes are saved at once.
 class SettingsScreen extends StatefulWidget {
@@ -17,6 +19,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _set(VoidCallback f) {
     setState(f);
     AppSettings.save();
+  }
+
+  /// Saves the language and rebuilds the app in it.
+  void _setLanguage(String lang) {
+    if (lang == s.language) return;
+    _set(() => s.language = lang);
+    languageChanged.value++;
   }
 
   Widget _header(String t) => Padding(
@@ -83,14 +92,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () {
               final x = double.tryParse(c.text.replaceAll(',', '.'));
               if (x != null && x >= min && x <= max) Navigator.pop(ctx, x);
             },
-            child: const Text('Save'),
+            child: Text(tr('Save')),
           ),
         ],
       ),
@@ -101,16 +110,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: Text(tr('Settings'))),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
-          _header('Scanning'),
+          _header(tr('Language')),
+          _group([
+            ListTile(
+              leading: const Icon(Icons.language),
+              title: Text(tr('App language')),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SegmentedButton<String>(
+                  segments: [
+                    ButtonSegment(
+                      value: 'system',
+                      label: Text(tr('Phone language')),
+                    ),
+                    // Each language name is shown in its own language.
+                    const ButtonSegment(value: 'en', label: Text('English')),
+                    const ButtonSegment(value: 'ar', label: Text('العربية')),
+                  ],
+                  selected: {s.language},
+                  onSelectionChanged: (v) => _setLanguage(v.first),
+                ),
+              ),
+            ),
+          ]),
+          _header(tr('Scanning')),
           _group([
             _switch(
               Icons.auto_awesome_outlined,
-              'Find doors and windows automatically',
-              'Boxes appear on doors and windows; you confirm them.',
+              tr('Find doors and windows automatically'),
+              tr('Boxes appear on doors and windows; you confirm them.'),
               s.autoDetect,
               (v) => s.autoDetect = v,
             ),
@@ -120,13 +152,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Sensitivity'),
+                    Text(tr('Sensitivity')),
                     const SizedBox(height: 6),
                     SegmentedButton<int>(
-                      segments: const [
-                        ButtonSegment(value: 0, label: Text('Fewer')),
-                        ButtonSegment(value: 1, label: Text('Normal')),
-                        ButtonSegment(value: 2, label: Text('More')),
+                      segments: [
+                        ButtonSegment(value: 0, label: Text(tr('Fewer'))),
+                        ButtonSegment(value: 1, label: Text(tr('Normal'))),
+                        ButtonSegment(value: 2, label: Text(tr('More'))),
                       ],
                       selected: {s.detectLevel},
                       onSelectionChanged: (v) =>
@@ -137,16 +169,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             _switch(
               Icons.grid_goldenratio,
-              'Suggested corners from the camera',
-              'A green dot on wall/floor corners near the ring; press + to take it.',
+              tr('Suggested corners from the camera'),
+              tr(
+                'A green dot on wall/floor corners near the ring; press + to take it.',
+              ),
               s.cameraCorners,
               (v) => s.cameraCorners = v,
             ),
             _switch(
               Icons.pan_tool_outlined,
-              'Hold-still check',
-              'Each point is the average of several readings. Points whose '
-                  'readings spread more than ${s.steadyCm.toStringAsFixed(1)} cm are refused.',
+              tr('Hold-still check'),
+              tr(
+                'Each point is the average of several readings. Points whose '
+                'readings spread more than {0} cm are refused.',
+                [s.steadyCm.toStringAsFixed(1)],
+              ),
               s.steadyCheck,
               (v) => s.steadyCheck = v,
             ),
@@ -155,49 +192,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 padding: const EdgeInsets.fromLTRB(56, 0, 16, 8),
                 child: Row(
                   children: [
-                    const Text('Limit'),
+                    Text(tr('Limit')),
                     Expanded(
                       child: Slider(
                         value: s.steadyCm,
                         min: 1,
                         max: 5,
                         divisions: 8,
-                        label: '${s.steadyCm.toStringAsFixed(1)} cm',
+                        label: tr('{0} cm', [s.steadyCm.toStringAsFixed(1)]),
                         onChanged: (v) => setState(() => s.steadyCm = v),
                         onChangeEnd: (_) => AppSettings.save(),
                       ),
                     ),
-                    Text('${s.steadyCm.toStringAsFixed(1)} cm'),
+                    Text(tr('{0} cm', [s.steadyCm.toStringAsFixed(1)])),
                   ],
                 ),
               ),
             _switch(
               Icons.flashlight_on_outlined,
-              'Flash in the dark',
-              'Turns the flash on by itself when the room is too dark.',
+              tr('Flash in the dark'),
+              tr('Turns the flash on by itself when the room is too dark.'),
               s.autoFlash,
               (v) => s.autoFlash = v,
             ),
             _switch(
               Icons.tips_and_updates_outlined,
-              'Step notes',
-              'Short notes at the start of each step (always under Help).',
+              tr('Step notes'),
+              tr('Short notes at the start of each step (always under Help).'),
               s.tips,
               (v) => s.tips = v,
             ),
           ]),
-          _header('New rooms'),
+          _header(tr('New rooms')),
           _group([
             ListTile(
               leading: const Icon(Icons.height),
-              title: const Text('Ceiling height until measured'),
-              subtitle: const Text(
-                'Used when the height is not measured or typed.',
+              title: Text(tr('Ceiling height until measured')),
+              subtitle: Text(
+                tr('Used when the height is not measured or typed.'),
               ),
-              trailing: Text('${s.defaultHeight.toStringAsFixed(2)} m'),
+              trailing: Text(tr('{0} m', [s.defaultHeight.toStringAsFixed(2)])),
               onTap: () => _editNumber(
-                'Ceiling height',
-                'm',
+                tr('Ceiling height'),
+                tr('m'),
                 s.defaultHeight,
                 1.8,
                 8,
@@ -206,14 +243,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.view_week_outlined),
-              title: const Text('Wall thickness'),
-              subtitle: const Text(
-                'Drawn in the CAD files; each room can change it.',
+              title: Text(tr('Wall thickness')),
+              subtitle: Text(
+                tr('Drawn in the CAD files; each room can change it.'),
               ),
-              trailing: Text('${s.wallThickness.toStringAsFixed(2)} m'),
+              trailing: Text(tr('{0} m', [s.wallThickness.toStringAsFixed(2)])),
               onTap: () => _editNumber(
-                'Wall thickness',
-                'm',
+                tr('Wall thickness'),
+                tr('m'),
                 s.wallThickness,
                 0.05,
                 0.6,
@@ -221,22 +258,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ]),
-          _header('Export'),
+          _header(tr('Export')),
           _group([
             ListTile(
               leading: const Icon(Icons.straighten),
-              title: const Text('DXF units'),
+              title: Text(tr('DXF units')),
               subtitle: Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: SegmentedButton<DxfUnits>(
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: DxfUnits.millimeters,
-                      label: Text('Millimetres'),
+                      label: Text(tr('Millimetres')),
                     ),
                     ButtonSegment(
                       value: DxfUnits.meters,
-                      label: Text('Metres'),
+                      label: Text(tr('Metres')),
                     ),
                   ],
                   selected: {s.units},
@@ -245,19 +282,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ]),
-          _header('About'),
+          _header(tr('About')),
           _group([
-            const ListTile(
-              leading: Icon(Icons.info_outline),
-              title: Text('scan2cad 1.0.0'),
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: const Text('scan2cad 1.0.0'),
               subtitle: Text(
-                'Door/window model: YOLOv8n (Open Images V7), AGPL-3.0.',
+                tr('Door/window model: YOLOv8n (Open Images V7), AGPL-3.0.'),
               ),
             ),
             ListTile(
               leading: const Icon(Icons.restart_alt),
-              title: const Text('Reset settings'),
-              onTap: () => _set(() => AppSettings.i = AppSettings()),
+              title: Text(tr('Reset settings')),
+              onTap: () {
+                final lang = s.language;
+                _set(() => AppSettings.i = AppSettings());
+                // The reset language must show at once too.
+                if (s.language != lang) languageChanged.value++;
+              },
             ),
           ]),
         ],

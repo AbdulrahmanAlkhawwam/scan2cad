@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'geometry.dart';
+import 'i18n.dart';
 import 'models.dart';
 import 'stairs.dart';
 
@@ -25,7 +26,9 @@ class Fix {
 }
 
 class Check {
-  final String title;
+  /// English title template ({0}, {1}... filled from [args]).
+  final String key;
+  final List<Object?> args;
   final String detail;
   final CheckLevel level;
 
@@ -41,9 +44,10 @@ class Check {
   final bool accepted;
 
   const Check(
-    this.title,
+    this.key,
     this.detail,
     this.level, {
+    this.args = const [],
     this.corners = const {},
     this.walls = const {},
     this.help,
@@ -51,13 +55,20 @@ class Check {
     this.accepted = false,
   });
 
+  /// Stable English id (stored in Room.acceptedChecks, written in the PDF).
+  String get title => fill(key, args);
+
+  /// Title shown on screen (translated).
+  String get label => tr(key, args);
+
   bool get isProblem =>
       !accepted && (level == CheckLevel.warn || level == CheckLevel.fail);
 
   Check asAccepted() => Check(
-    title,
+    key,
     detail,
     level,
+    args: args,
     corners: corners,
     walls: walls,
     help: help,
@@ -66,7 +77,7 @@ class Check {
   );
 }
 
-String _cm(double m) => '${(m * 100).toStringAsFixed(1)} cm';
+String _cm(double m) => tr('{0} cm', [(m * 100).toStringAsFixed(1)]);
 
 /// Independent checks on a scanned room. Each looks at the measurement from a
 /// different angle, so one bad corner or tracking drift is caught:
@@ -97,7 +108,7 @@ List<Check> _validate(Room r) {
   final raw = r.rawPoints;
   final n = raw.length;
   if (n < 3)
-    return [const Check('Outline', 'Less than 3 corners', CheckLevel.fail)];
+    return [Check('Outline', tr('Less than 3 corners'), CheckLevel.fail)];
   final k = r.calibration;
   final rawCcw = ensureCcw([for (final v in raw) v * k]);
 
@@ -114,18 +125,21 @@ List<Check> _validate(Room r) {
     shortIdx.isEmpty
         ? Check(
             'Outline',
-            '${fin.length} corners, all walls ≥ 25 cm',
+            tr('{0} corners, all walls ≥ 25 cm', [fin.length]),
             CheckLevel.pass,
           )
         : Check(
             'Outline',
-            'Very short wall(s): ${shortIdx.map((i) => 'W${i + 1}').join(', ')}. Possible double tap.',
+            tr('Very short wall(s): {0}. Possible double tap.', [
+              shortIdx.map((i) => 'W${i + 1}').join(', '),
+            ]),
             CheckLevel.fail,
             walls: shortIdx.toSet(),
             corners: {for (final i in shortIdx) (i + 1) % fin.length},
-            help:
-                'Corners almost on top of each other (the same corner measured twice). '
-                'Clean up removes all of them at once.',
+            help: tr(
+              'Corners almost on top of each other (the same corner measured twice). '
+              'Clean up removes all of them at once.',
+            ),
             fixes: [
               const Fix(FixKind.cleanUp),
               Fix(FixKind.deleteCorner, (shortIdx.first + 1) % fin.length),
@@ -137,13 +151,16 @@ List<Check> _validate(Room r) {
     checks.add(
       Check(
         'Extra corners',
-        '${straight.length} corner(s) in the middle of a straight wall: '
-            '${straight.map(cornerLabelOf).join(', ')}',
+        tr('{0} corner(s) in the middle of a straight wall: {1}', [
+          straight.length,
+          straight.map(cornerLabelOf).join(', '),
+        ]),
         CheckLevel.warn,
         corners: straight,
-        help:
-            'A point on a straight wall splits it in two in the drawing. Clean up removes them '
-            '(keep them only if a wall really bends there).',
+        help: tr(
+          'A point on a straight wall splits it in two in the drawing. Clean up removes them '
+          '(keep them only if a wall really bends there).',
+        ),
         fixes: const [Fix(FixKind.cleanUp)],
       ),
     );
@@ -166,18 +183,25 @@ List<Check> _validate(Room r) {
     ];
     final steady = spreads.isEmpty
         ? ''
-        : ', ${spreads.length} averaged from repeated readings '
-              '(within ±${(spreads.reduce(math.max) * 100).toStringAsFixed(1)} cm)';
+        : tr(', {0} averaged from repeated readings (within ±{1} cm)', [
+            spreads.length,
+            (spreads.reduce(math.max) * 100).toStringAsFixed(1),
+          ]);
     checks.add(
       Check(
         'Capture quality',
-        '${r.cornerQuality.length - far} of ${r.cornerQuality.length} corners within 3.5 m'
-            '${weak > 0 ? ', $weak on extended surface' : ''}$steady',
+        tr('{0} of {1} corners within 3.5 m', [
+              r.cornerQuality.length - far,
+              r.cornerQuality.length,
+            ]) +
+            (weak > 0 ? tr(', {0} on extended surface', [weak]) : '') +
+            steady,
         level,
         corners: bad,
-        help:
-            'Orange/red corners were measured from far away or off a detected surface. '
-            'Drag them to the right place on the plan, or confirm a wall with a tape.',
+        help: tr(
+          'Orange/red corners were measured from far away or off a detected surface. '
+          'Drag them to the right place on the plan, or confirm a wall with a tape.',
+        ),
         fixes: [const Fix(FixKind.moveCorners), Fix(FixKind.tape, longest)],
       ),
     );
@@ -206,15 +230,18 @@ List<Check> _validate(Room r) {
     checks.add(
       Check(
         'Corner angles',
-        'Max deviation from 90°: ${maxDev.toStringAsFixed(1)}°. '
-            'Squaring moved corners by up to ${_cm(snapped)}.',
+        tr(
+          'Max deviation from 90°: {0}°. Squaring moved corners by up to {1}.',
+          [maxDev.toStringAsFixed(1), _cm(snapped)],
+        ),
         snapped < 0.03
             ? CheckLevel.pass
             : (snapped < 0.08 ? CheckLevel.warn : CheckLevel.fail),
         corners: moved,
-        help:
-            'The room is not quite square, or a corner was placed badly. If the walls really are '
-            'angled, turn off squaring. Otherwise drag the highlighted corners.',
+        help: tr(
+          'The room is not quite square, or a corner was placed badly. If the walls really are '
+          'angled, turn off squaring. Otherwise drag the highlighted corners.',
+        ),
         fixes: [const Fix(FixKind.squaringOff), const Fix(FixKind.moveCorners)],
       ),
     );
@@ -222,7 +249,9 @@ List<Check> _validate(Room r) {
     checks.add(
       Check(
         'Corner angles',
-        'Measured angles: ${angles.map((a) => '${a.toStringAsFixed(1)}°').join(', ')}',
+        tr('Measured angles: {0}', [
+          angles.map((a) => '${a.toStringAsFixed(1)}°').join(', '),
+        ]),
         CheckLevel.info,
       ),
     );
@@ -236,14 +265,19 @@ List<Check> _validate(Room r) {
     checks.add(
       Check(
         'Diagonals',
-        'D1 ${d1.toStringAsFixed(3)} m, D2 ${d2.toStringAsFixed(3)} m, difference ${_cm(diff)}',
+        tr('D1 {0} m, D2 {1} m, difference {2}', [
+          d1.toStringAsFixed(3),
+          d2.toStringAsFixed(3),
+          _cm(diff),
+        ]),
         diff < 0.03
             ? CheckLevel.pass
             : (diff < 0.08 ? CheckLevel.warn : CheckLevel.fail),
         corners: same ? {0, 1, 2, 3} : const {},
-        help:
-            'Unequal diagonals mean one corner is off. Measure the walls with a tape, '
-            'or drag the corner that looks wrong.',
+        help: tr(
+          'Unequal diagonals mean one corner is off. Measure the walls with a tape, '
+          'or drag the corner that looks wrong.',
+        ),
         fixes: [Fix(FixKind.tape, longest), const Fix(FixKind.moveCorners)],
       ),
     );
@@ -258,7 +292,7 @@ List<Check> _validate(Room r) {
     checks.add(
       Check(
         'Floor level / drift',
-        'Corner heights differ by ${_cm(spread)}',
+        tr('Corner heights differ by {0}', [_cm(spread)]),
         spread < 0.025
             ? CheckLevel.pass
             : (spread < 0.06 ? CheckLevel.warn : CheckLevel.fail),
@@ -268,9 +302,10 @@ List<Check> _validate(Room r) {
               if ((r.cornerQuality[i].y - med).abs() > 0.02)
                 r.finalIndexOfRaw(i),
         },
-        help:
-            'AR tracking drifted while scanning (the highlighted corners are higher/lower). '
-            'Check those walls with a tape, or re-scan the room slowly.',
+        help: tr(
+          'AR tracking drifted while scanning (the highlighted corners are higher/lower). '
+          'Check those walls with a tape, or re-scan the room slowly.',
+        ),
         fixes: [Fix(FixKind.tape, longest), const Fix(FixKind.moveCorners)],
       ),
     );
@@ -288,17 +323,22 @@ List<Check> _validate(Room r) {
     final ok = diff < math.max(0.015, lens[wall] * 0.005);
     checks.add(
       Check(
-        'Re-measure W${wall + 1}',
-        'Scan ${lens[wall].toStringAsFixed(3)} m, second measure ${again.toStringAsFixed(3)} m, '
-            'difference ${_cm(diff)}',
+        'Re-measure W{0}',
+        tr('Scan {0} m, second measure {1} m, difference {2}', [
+          lens[wall].toStringAsFixed(3),
+          again.toStringAsFixed(3),
+          _cm(diff),
+        ]),
         ok
             ? CheckLevel.pass
             : (diff < 0.04 ? CheckLevel.warn : CheckLevel.fail),
+        args: [wall + 1],
         walls: {wall},
         corners: {wall, (wall + 1) % pts.length},
-        help:
-            'The two AR measurements of this wall disagree. Enter the real length from a tape '
-            '(this fixes the room size), or remove the second measurement if it was taken badly.',
+        help: tr(
+          'The two AR measurements of this wall disagree. Enter the real length from a tape '
+          '(this fixes the room size), or remove the second measurement if it was taken badly.',
+        ),
         fixes: [
           Fix(FixKind.tape, wall),
           Fix(FixKind.deleteCheck, mi),
@@ -311,10 +351,12 @@ List<Check> _validate(Room r) {
     checks.add(
       Check(
         'Re-measure',
-        'No wall measured twice. Use "Check wall" during the scan.',
+        tr('No wall measured twice. Use "Check wall" during the scan.'),
         CheckLevel.warn,
         walls: {longest},
-        help: 'Without a second measurement errors can not be seen. A tape length on any wall works too.',
+        help: tr(
+          'Without a second measurement errors can not be seen. A tape length on any wall works too.',
+        ),
         fixes: [Fix(FixKind.tape, longest)],
       ),
     );
@@ -325,12 +367,16 @@ List<Check> _validate(Room r) {
     checks.add(
       Check(
         'Tape / laser check',
-        'No reference length entered. Add one on a wall for certified sizes.',
+        tr(
+          'No reference length entered. Add one on a wall for certified sizes.',
+        ),
         CheckLevel.warn,
         walls: {longest},
-        help:
-            'Measure the longest wall (W${longest + 1}) with a tape or laser and type it in. '
-            'The whole room is scaled to match.',
+        help: tr(
+          'Measure the longest wall (W{0}) with a tape or laser and type it in. '
+          'The whole room is scaled to match.',
+          [longest + 1],
+        ),
         fixes: [Fix(FixKind.tape, longest)],
       ),
     );
@@ -345,20 +391,30 @@ List<Check> _validate(Room r) {
       worst = math.max(worst, residual);
       if (residual > 0.03) off.add(i);
       parts.add(
-        'W${i + 1}: tape ${tape.toStringAsFixed(3)}, scan ${base[i].toStringAsFixed(3)}',
+        tr('W{0}: tape {1}, scan {2}', [
+          i + 1,
+          tape.toStringAsFixed(3),
+          base[i].toStringAsFixed(3),
+        ]),
       );
     });
     final scaleErr = (k - 1).abs();
     checks.add(
       Check(
         'Tape / laser check',
-        '${parts.join('; ')}. Scale correction ${((k - 1) * 100).toStringAsFixed(2)}%'
-            '${r.tapeMeasures.length > 1 ? ', worst residual ${_cm(worst)}' : ''}',
+        tr('{0}. Scale correction {1}%', [
+              parts.join('; '),
+              ((k - 1) * 100).toStringAsFixed(2),
+            ]) +
+            (r.tapeMeasures.length > 1
+                ? tr(', worst residual {0}', [_cm(worst)])
+                : ''),
         scaleErr > 0.03 || worst > 0.03 ? CheckLevel.warn : CheckLevel.pass,
         walls: off,
-        help:
-            'Tape lengths disagree with each other after scaling: one wall or one tape value is wrong. '
-            'Re-type the tape value, or drag that wall\'s corners.',
+        help: tr(
+          'Tape lengths disagree with each other after scaling: one wall or one tape value is wrong. '
+          'Re-type the tape value, or drag that wall\'s corners.',
+        ),
         fixes: [
           if (off.isNotEmpty) Fix(FixKind.tape, off.first),
           const Fix(FixKind.moveCorners),
@@ -373,12 +429,14 @@ List<Check> _validate(Room r) {
     checks.addAll([
       for (final c in stairChecks(r.stairs[i].name, geos[i]))
         Check(
-          c.title,
+          c.key,
           c.detail,
           c.level,
-          help:
-              'If this is a measuring mistake, delete the stair and measure it again in the Stairs step. '
-              'If the stair really is like this, accept it: it is reported as a defect.',
+          args: c.args,
+          help: tr(
+            'If this is a measuring mistake, delete the stair and measure it again in the Stairs step. '
+            'If the stair really is like this, accept it: it is reported as a defect.',
+          ),
           fixes: [Fix(FixKind.deleteStair, i)],
         ),
     ]);
@@ -389,17 +447,22 @@ List<Check> _validate(Room r) {
     r.heightMeasured || r.heightTyped
         ? Check(
             'Ceiling height',
-            '${r.heightMeasured ? 'Measured in AR' : 'Typed in'}: ${r.height.toStringAsFixed(2)} m',
+            r.heightMeasured
+                ? tr('Measured in AR: {0} m', [r.height.toStringAsFixed(2)])
+                : tr('Typed in: {0} m', [r.height.toStringAsFixed(2)]),
             CheckLevel.pass,
           )
         : Check(
             'Ceiling height',
-            'Not measured: ${r.height.toStringAsFixed(2)} m is only a default',
+            tr('Not measured: {0} m is only a default', [
+              r.height.toStringAsFixed(2),
+            ]),
             CheckLevel.warn,
-            help:
-                'This is the wall height: from the floor up to the ceiling. '
-                'Measure it with a tape or laser and tap "Enter height", or measure it '
-                'in the scan (Walls step: aim at the top of a wall, just under the ceiling, and press +).',
+            help: tr(
+              'This is the wall height: from the floor up to the ceiling. '
+              'Measure it with a tape or laser and tap "Enter height", or measure it '
+              'in the scan (Walls step: aim at the top of a wall, just under the ceiling, and press +).',
+            ),
             fixes: [const Fix(FixKind.height)],
           ),
   );
@@ -412,52 +475,65 @@ List<Check> stairChecks(String name, StairGeometry g) {
   final spread = rs.reduce(math.max) - rs.reduce(math.min);
   out.add(
     Check(
-      '$name: riser evenness',
-      '${g.count} steps, risers ${_cm(rs.reduce(math.min))} – ${_cm(rs.reduce(math.max))} (difference ${_cm(spread)})',
+      '{0}: riser evenness',
+      tr('{0} steps, risers {1} – {2} (difference {3})', [
+        g.count,
+        _cm(rs.reduce(math.min)),
+        _cm(rs.reduce(math.max)),
+        _cm(spread),
+      ]),
       spread <= 0.01
           ? CheckLevel.pass
           : (spread <= 0.02 ? CheckLevel.warn : CheckLevel.fail),
+      args: [name],
     ),
   );
   final r = g.avgRiser;
   out.add(
     Check(
-      '$name: riser height',
-      'Average ${_cm(r)} (comfortable 15–19 cm)',
+      '{0}: riser height',
+      tr('Average {0} (comfortable 15–19 cm)', [_cm(r)]),
       r >= 0.15 && r <= 0.19
           ? CheckLevel.pass
           : (r >= 0.12 && r <= 0.21 ? CheckLevel.warn : CheckLevel.fail),
+      args: [name],
     ),
   );
   if (g.count > 1) {
     final t = g.avgTread;
     out.add(
       Check(
-        '$name: tread depth',
-        'Average ${_cm(t)} (at least 25 cm, 28 cm recommended)',
+        '{0}: tread depth',
+        tr('Average {0} (at least 25 cm, 28 cm recommended)', [_cm(t)]),
         t >= 0.25
             ? CheckLevel.pass
             : (t >= 0.22 ? CheckLevel.warn : CheckLevel.fail),
+        args: [name],
       ),
     );
     final b = g.blondel;
     out.add(
       Check(
-        '$name: 2R + T rule',
-        '${_cm(b)} (comfortable 60–65 cm), slope ${g.angleDeg.toStringAsFixed(1)}°',
+        '{0}: 2R + T rule',
+        tr('{0} (comfortable 60–65 cm), slope {1}°', [
+          _cm(b),
+          g.angleDeg.toStringAsFixed(1),
+        ]),
         b >= 0.60 && b <= 0.65
             ? CheckLevel.pass
             : (b >= 0.57 && b <= 0.68 ? CheckLevel.warn : CheckLevel.fail),
+        args: [name],
       ),
     );
   }
   out.add(
     Check(
-      '$name: width',
-      '${g.width.toStringAsFixed(2)} m (at least 0.90 m for homes)',
+      '{0}: width',
+      tr('{0} m (at least 0.90 m for homes)', [g.width.toStringAsFixed(2)]),
       g.width >= 0.9
           ? CheckLevel.pass
           : (g.width >= 0.75 ? CheckLevel.warn : CheckLevel.fail),
+      args: [name],
     ),
   );
   return out;

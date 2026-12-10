@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/validation.dart';
 import 'plan_painter.dart';
@@ -17,19 +18,19 @@ Future<bool> confirmDeleteRoom(BuildContext context, Room r) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('Delete "${r.name}"?'),
-      content: const Text(
-        'The room, its sizes and its photos are removed from the project.',
+      title: Text(tr('Delete "{0}"?', [r.name])),
+      content: Text(
+        tr('The room, its sizes and its photos are removed from the project.'),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: Colors.red),
           onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Delete'),
+          child: Text(tr('Delete')),
         ),
       ],
     ),
@@ -80,8 +81,10 @@ class _RoomScreenState extends State<RoomScreen> {
           duration: const Duration(seconds: 2),
           content: Text(
             on
-                ? 'Edit mode ON: drag corners, long-press to delete, tap a wall to type its length.'
-                : 'Edit mode OFF: the plan is locked.',
+                ? tr(
+                    'Edit mode ON: drag corners, long-press to delete, tap a wall to type its length.',
+                  )
+                : tr('Edit mode OFF: the plan is locked.'),
           ),
         ),
       );
@@ -128,10 +131,11 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Future<void> _editWall(int i) async {
     final v = await _askNumber(
-      'Length of wall W${i + 1}',
+      tr('Length of wall W{0}', [i + 1]),
       r.wallLengths[i],
-      hint:
-          'Moves corner ${cornerLabel((i + 1) % r.points.length)} (and the next one) along the wall.',
+      hint: tr('Moves corner {0} (and the next one) along the wall.', [
+        cornerLabel((i + 1) % r.points.length),
+      ]),
     );
     if (v == null || v < 0.1) return;
     _edit(() => r.setWallLength(i, v));
@@ -146,18 +150,18 @@ class _RoomScreenState extends State<RoomScreen> {
           children: [
             ListTile(
               title: Text(
-                'Corner ${cornerLabel(i)}',
+                tr('Corner {0}', [cornerLabel(i)]),
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
             ListTile(
               leading: const Icon(Icons.open_with),
-              title: const Text('Move: drag the corner on the plan'),
+              title: Text(tr('Move: drag the corner on the plan')),
               onTap: () => Navigator.pop(ctx),
             ),
             ListTile(
               leading: const Icon(Icons.delete_outline, color: Colors.red),
-              title: const Text('Delete this corner'),
+              title: Text(tr('Delete this corner')),
               enabled: r.rawPoints.length > 3,
               onTap: () => Navigator.pop(ctx, 'delete'),
             ),
@@ -184,19 +188,19 @@ class _RoomScreenState extends State<RoomScreen> {
           controller: c,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(suffixText: 'm', helperText: hint),
+          decoration: InputDecoration(suffixText: tr('m'), helperText: hint),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(
               ctx,
               double.tryParse(c.text.replaceAll(',', '.')),
             ),
-            child: const Text('OK'),
+            child: Text(tr('OK')),
           ),
         ],
       ),
@@ -208,12 +212,12 @@ class _RoomScreenState extends State<RoomScreen> {
     final v = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Room name'),
+        title: Text(tr('Room name')),
         content: TextField(controller: c, autofocus: true),
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(ctx, c.text.trim()),
-            child: const Text('OK'),
+            child: Text(tr('OK')),
           ),
         ],
       ),
@@ -226,10 +230,11 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Future<void> _tapeFor(int wall) async {
     final v = await _askNumber(
-      'Tape / laser length of W${wall + 1}',
+      tr('Tape / laser length of W{0}', [wall + 1]),
       r.tapeMeasures[wall],
-      hint:
-          'Scan says ${r.uncalibratedLengths[wall].toStringAsFixed(3)} m. Leave empty to remove.',
+      hint: tr('Scan says {0} m. Leave empty to remove.', [
+        r.uncalibratedLengths[wall].toStringAsFixed(3),
+      ]),
     );
     if (!mounted) return;
     setState(() {
@@ -248,9 +253,13 @@ class _RoomScreenState extends State<RoomScreen> {
     if (p.corner != null && p.corner! < r.rawPoints.length) {
       final i = r.finalIndexOfRaw(p.corner!);
       final n = lens.length;
-      info =
-          'Corner ${cornerLabel(i)}: W${(i - 1 + n) % n + 1} = ${lens[(i - 1 + n) % n].toStringAsFixed(3)} m, '
-          'W${i + 1} = ${lens[i].toStringAsFixed(3)} m';
+      info = tr('Corner {0}: W{1} = {2} m, W{3} = {4} m', [
+        cornerLabel(i),
+        (i - 1 + n) % n + 1,
+        lens[(i - 1 + n) % n].toStringAsFixed(3),
+        i + 1,
+        lens[i].toStringAsFixed(3),
+      ]);
     }
     showDialog(
       context: context,
@@ -264,10 +273,10 @@ class _RoomScreenState extends State<RoomScreen> {
                 child: Image.file(
                   File(p.path),
                   fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) => const Center(
+                  errorBuilder: (_, _, _) => Center(
                     child: Text(
-                      'Photo missing',
-                      style: TextStyle(color: Colors.white),
+                      tr('Photo missing'),
+                      style: const TextStyle(color: Colors.white),
                     ),
                   ),
                 ),
@@ -333,7 +342,7 @@ class _RoomScreenState extends State<RoomScreen> {
               child: ListTile(
                 dense: true,
                 leading: Icon(_icon(focus.level), color: _color(focus.level)),
-                title: Text('Showing: ${focus.title}'),
+                title: Text(tr('Showing: {0}', [focus.label])),
                 subtitle: Text(focus.help ?? focus.detail),
                 trailing: IconButton(
                   icon: const Icon(Icons.close),
@@ -350,14 +359,16 @@ class _RoomScreenState extends State<RoomScreen> {
                 dense: true,
                 leading: Icon(Icons.report_problem, color: worst),
                 title: Text(
-                  '${problems.length} problem(s) found: marked on the plan',
+                  tr('{0} problem(s) found: marked on the plan', [
+                    problems.length,
+                  ]),
                 ),
                 subtitle: Text(
-                  problems.map((c) => c.title).take(3).join(' · '),
+                  problems.map((c) => c.label).take(3).join(' · '),
                 ),
                 trailing: FilledButton.tonal(
                   onPressed: () => DefaultTabController.of(ctx).animateTo(2),
-                  child: const Text('Fix'),
+                  child: Text(tr('Fix')),
                 ),
               ),
             ),
@@ -504,10 +515,14 @@ class _RoomScreenState extends State<RoomScreen> {
                       Expanded(
                         child: Text(
                           _editing
-                              ? 'Edit mode: drag a corner to move it, long-press to delete, '
-                                    'tap a wall below to type its length. Tap Done when finished.'
-                              : 'View only: tap a corner to see its photo, tap Edit to change the plan. '
-                                    'Dots: green good, orange weak, red poor.',
+                              ? tr(
+                                  'Edit mode: drag a corner to move it, long-press to delete, '
+                                  'tap a wall below to type its length. Tap Done when finished.',
+                                )
+                              : tr(
+                                  'View only: tap a corner to see its photo, tap Edit to change the plan. '
+                                  'Dots: green good, orange weak, red poor.',
+                                ),
                           style: TextStyle(
                             fontSize: 12.5,
                             color: _editing
@@ -533,9 +548,9 @@ class _RoomScreenState extends State<RoomScreen> {
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             children: [
               SwitchListTile(
-                title: const Text('Square corners (regular room)'),
-                subtitle: const Text(
-                  'Snaps walls that are almost 90° to exactly 90°',
+                title: Text(tr('Square corners (regular room)')),
+                subtitle: Text(
+                  tr('Snaps walls that are almost 90° to exactly 90°'),
                 ),
                 value: r.regularize,
                 onChanged: _editing
@@ -543,37 +558,16 @@ class _RoomScreenState extends State<RoomScreen> {
                     : null,
               ),
               ListTile(
-                title: const Text('Ceiling height'),
+                title: Text(tr('Ceiling height')),
                 subtitle: Text(
                   r.heightMeasured
-                      ? 'measured in AR'
+                      ? tr('measured in AR')
                       : r.heightTyped
-                      ? 'typed in (tape / laser)'
-                      : 'not measured: tap Edit, then here to type it',
+                      ? tr('typed in (tape / laser)')
+                      : tr('not measured: tap Edit, then here to type it'),
                 ),
                 trailing: Text(
-                  '${r.height.toStringAsFixed(3)} m',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                onTap: !_editing
-                    ? null
-                    : () async {
-                        final v = await _askNumber('Ceiling height', r.height);
-                        if (v != null && v > 0)
-                          _edit(
-                            () => r
-                              ..height = v
-                              ..heightTyped = true,
-                          );
-                      },
-              ),
-              ListTile(
-                title: const Text('Wall thickness (drawing)'),
-                trailing: Text(
-                  '${r.wallThickness.toStringAsFixed(2)} m',
+                  tr('{0} m', [r.height.toStringAsFixed(3)]),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -583,7 +577,31 @@ class _RoomScreenState extends State<RoomScreen> {
                     ? null
                     : () async {
                         final v = await _askNumber(
-                          'Wall thickness',
+                          tr('Ceiling height'),
+                          r.height,
+                        );
+                        if (v != null && v > 0)
+                          _edit(
+                            () => r
+                              ..height = v
+                              ..heightTyped = true,
+                          );
+                      },
+              ),
+              ListTile(
+                title: Text(tr('Wall thickness (drawing)')),
+                trailing: Text(
+                  tr('{0} m', [r.wallThickness.toStringAsFixed(2)]),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onTap: !_editing
+                    ? null
+                    : () async {
+                        final v = await _askNumber(
+                          tr('Wall thickness'),
                           r.wallThickness,
                         );
                         if (v != null && v > 0)
@@ -596,16 +614,16 @@ class _RoomScreenState extends State<RoomScreen> {
                   Expanded(
                     child: StatTile(
                       Icons.square_foot,
-                      '${r.area.toStringAsFixed(2)} m²',
-                      'floor area',
+                      tr('{0} m²', [r.area.toStringAsFixed(2)]),
+                      tr('floor area'),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: StatTile(
                       Icons.crop_free,
-                      '${r.perimeter.toStringAsFixed(2)} m',
-                      'perimeter',
+                      tr('{0} m', [r.perimeter.toStringAsFixed(2)]),
+                      tr('perimeter'),
                     ),
                   ),
                 ],
@@ -616,16 +634,16 @@ class _RoomScreenState extends State<RoomScreen> {
                   Expanded(
                     child: StatTile(
                       Icons.view_in_ar,
-                      '${r.volume.toStringAsFixed(2)} m³',
-                      'volume',
+                      tr('{0} m³', [r.volume.toStringAsFixed(2)]),
+                      tr('volume'),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: StatTile(
                       Icons.wallpaper,
-                      '${r.netWallArea.toStringAsFixed(2)} m²',
-                      'net wall area',
+                      tr('{0} m²', [r.netWallArea.toStringAsFixed(2)]),
+                      tr('net wall area'),
                     ),
                   ),
                 ],
@@ -633,7 +651,7 @@ class _RoomScreenState extends State<RoomScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 2),
                 child: Text(
-                  'Walls',
+                  tr('Walls'),
                   style: Theme.of(context).textTheme.titleSmall
                       ?.copyWith(fontWeight: FontWeight.w700),
                 ),
@@ -642,13 +660,20 @@ class _RoomScreenState extends State<RoomScreen> {
                 ListTile(
                   dense: true,
                   title: Text(
-                    'Wall W${i + 1} (${cornerLabel(i)}→${cornerLabel((i + 1) % pts.length)})',
+                    tr('Wall W{0} ({1}→{2})', [
+                      i + 1,
+                      cornerLabel(i),
+                      cornerLabel((i + 1) % pts.length),
+                    ]),
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '${lengths[i].toStringAsFixed(3)} m${r.tapeMeasures.containsKey(i) ? '  (tape)' : ''}',
+                        tr('{0} m', [lengths[i].toStringAsFixed(3)]) +
+                            (r.tapeMeasures.containsKey(i)
+                                ? '  ${tr('(tape)')}'
+                                : ''),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       if (_editing) ...[
@@ -666,23 +691,44 @@ class _RoomScreenState extends State<RoomScreen> {
               for (final g in r.stairGeometries) ...[
                 const Divider(),
                 _row(
-                  'Stair: ${g.count} steps',
-                  'width ${g.width.toStringAsFixed(2)} m',
+                  tr('Stair: {0} steps', [g.count]),
+                  tr('width {0} m', [g.width.toStringAsFixed(2)]),
                 ),
                 _row(
-                  'Riser / tread',
-                  '${(g.avgRiser * 100).toStringAsFixed(1)} / ${(g.avgTread * 100).toStringAsFixed(1)} cm',
+                  tr('Riser / tread'),
+                  tr('{0} / {1} cm', [
+                    (g.avgRiser * 100).toStringAsFixed(1),
+                    (g.avgTread * 100).toStringAsFixed(1),
+                  ]),
                 ),
                 _row(
-                  'Total rise / run',
-                  '${g.totalRise.toStringAsFixed(2)} / ${g.totalRun.toStringAsFixed(2)} m',
+                  tr('Total rise / run'),
+                  tr('{0} / {1} m', [
+                    g.totalRise.toStringAsFixed(2),
+                    g.totalRun.toStringAsFixed(2),
+                  ]),
                 ),
               ],
               if (ops.isNotEmpty) const Divider(),
               for (final o in ops)
                 _row(
-                  '${o.opening.type.name}${o.opening.auto ? ' (auto)' : ''} on W${o.wall + 1}',
-                  '${(o.end - o.start).toStringAsFixed(2)} × ${(o.top - o.bottom).toStringAsFixed(2)} m',
+                  o.opening.auto
+                      ? tr('{0} (auto) on W{1}', [
+                          o.opening.type == OpeningType.door
+                              ? tr('door')
+                              : tr('window'),
+                          o.wall + 1,
+                        ])
+                      : tr('{0} on W{1}', [
+                          o.opening.type == OpeningType.door
+                              ? tr('door')
+                              : tr('window'),
+                          o.wall + 1,
+                        ]),
+                  tr('{0} × {1} m', [
+                    (o.end - o.start).toStringAsFixed(2),
+                    (o.top - o.bottom).toStringAsFixed(2),
+                  ]),
                 ),
             ],
           ),
@@ -694,15 +740,16 @@ class _RoomScreenState extends State<RoomScreen> {
   String _fixLabel(Fix f) {
     final n = r.points.length;
     return switch (f.kind) {
-      FixKind.cleanUp => 'Clean up corners',
-      FixKind.tape => 'Tape length W${(f.target ?? 0) + 1}',
-      FixKind.height => 'Enter height',
-      FixKind.squaringOff => 'Turn off squaring',
-      FixKind.deleteCorner =>
-        'Delete corner ${cornerLabel((f.target ?? 0) % math.max(n, 1))}',
-      FixKind.moveCorners => 'Fix on plan',
-      FixKind.deleteCheck => 'Remove 2nd measure',
-      FixKind.deleteStair => 'Delete stair',
+      FixKind.cleanUp => tr('Clean up corners'),
+      FixKind.tape => tr('Tape length W{0}', [(f.target ?? 0) + 1]),
+      FixKind.height => tr('Enter height'),
+      FixKind.squaringOff => tr('Turn off squaring'),
+      FixKind.deleteCorner => tr('Delete corner {0}', [
+        cornerLabel((f.target ?? 0) % math.max(n, 1)),
+      ]),
+      FixKind.moveCorners => tr('Fix on plan'),
+      FixKind.deleteCheck => tr('Remove 2nd measure'),
+      FixKind.deleteStair => tr('Delete stair'),
     };
   }
 
@@ -726,15 +773,15 @@ class _RoomScreenState extends State<RoomScreen> {
           SnackBar(
             content: Text(
               n == 0
-                  ? 'Nothing to clean up.'
-                  : 'Removed $n extra corner(s). Undo is at the top.',
+                  ? tr('Nothing to clean up.')
+                  : tr('Removed {0} extra corner(s). Undo is at the top.', [n]),
             ),
           ),
         );
       case FixKind.tape:
         await _tapeFor(f.target ?? 0);
       case FixKind.height:
-        final v = await _askNumber('Ceiling height', r.height);
+        final v = await _askNumber(tr('Ceiling height'), r.height);
         if (v != null && v > 0)
           _edit(
             () => r
@@ -749,9 +796,11 @@ class _RoomScreenState extends State<RoomScreen> {
         if (!_editing) setState(() => _editing = true);
         _showOnPlan(ctx, c);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Drag the circled corners to their correct place. Undo is at the top.',
+              tr(
+                'Drag the circled corners to their correct place. Undo is at the top.',
+              ),
             ),
           ),
         );
@@ -789,7 +838,7 @@ class _RoomScreenState extends State<RoomScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    c.title,
+                    c.label,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
@@ -798,8 +847,10 @@ class _RoomScreenState extends State<RoomScreen> {
                 ),
                 Text(
                   c.accepted
-                      ? 'ACCEPTED'
-                      : (c.level == CheckLevel.fail ? 'ERROR' : 'WARNING'),
+                      ? tr('ACCEPTED')
+                      : (c.level == CheckLevel.fail
+                            ? tr('ERROR')
+                            : tr('WARNING')),
                   style: TextStyle(
                     color: col,
                     fontWeight: FontWeight.bold,
@@ -813,7 +864,7 @@ class _RoomScreenState extends State<RoomScreen> {
             if (c.help != null && !c.accepted) ...[
               const SizedBox(height: 4),
               Text(
-                'How to fix: ${c.help}',
+                tr('How to fix: {0}', [c.help]),
                 style: const TextStyle(color: Colors.black54),
               ),
             ],
@@ -833,7 +884,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   TextButton.icon(
                     onPressed: () => _showOnPlan(ctx, c),
                     icon: const Icon(Icons.place, size: 18),
-                    label: const Text('Show on plan'),
+                    label: Text(tr('Show on plan')),
                   ),
                 TextButton.icon(
                   onPressed: () => _edit(
@@ -842,7 +893,9 @@ class _RoomScreenState extends State<RoomScreen> {
                         : r.acceptedChecks.add(c.title),
                   ),
                   icon: Icon(c.accepted ? Icons.undo : Icons.check, size: 18),
-                  label: Text(c.accepted ? 'Un-accept' : 'Accept as is'),
+                  label: Text(
+                    c.accepted ? tr('Un-accept') : tr('Accept as is'),
+                  ),
                 ),
               ],
             ),
@@ -873,64 +926,78 @@ class _RoomScreenState extends State<RoomScreen> {
             child: ListTile(
               leading: Icon(_icon(overall), color: _color(overall), size: 36),
               title: Text(switch (overall) {
-                CheckLevel.pass => 'Sizes verified',
-                CheckLevel.warn =>
-                  'Usable, ${problems.length} warning(s) to review',
-                _ =>
-                  '${problems.where((c) => c.level == CheckLevel.fail).length} error(s): fix before using the sizes',
+                CheckLevel.pass => tr('Sizes verified'),
+                CheckLevel.warn => tr('Usable, {0} warning(s) to review', [
+                  problems.length,
+                ]),
+                _ => tr('{0} error(s): fix before using the sizes', [
+                  problems.where((c) => c.level == CheckLevel.fail).length,
+                ]),
               }),
               subtitle: Text(
-                '${passed.where((c) => c.level == CheckLevel.pass).length} of ${checks.length} checks passed'
-                '${accepted.isNotEmpty ? ', ${accepted.length} accepted by you' : ''}',
+                tr('{0} of {1} checks passed', [
+                      passed.where((c) => c.level == CheckLevel.pass).length,
+                      checks.length,
+                    ]) +
+                    (accepted.isNotEmpty
+                        ? tr(', {0} accepted by you', [accepted.length])
+                        : ''),
               ),
             ),
           ),
           if (problems.isNotEmpty)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(8, 8, 8, 4),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
               child: Text(
-                'To fix',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                tr('To fix'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
               ),
             ),
           for (final c in problems) _checkCard(ctx, c),
           for (final c in accepted) _checkCard(ctx, c),
           if (passed.isNotEmpty)
             ExpansionTile(
-              title: Text('Passed (${passed.length})'),
+              title: Text(tr('Passed ({0})', [passed.length])),
               initiallyExpanded: problems.isEmpty,
               children: [
                 for (final c in passed)
                   ListTile(
                     leading: Icon(_icon(c.level), color: _color(c.level)),
-                    title: Text(c.title),
+                    title: Text(c.label),
                     subtitle: Text(c.detail),
                     dense: true,
                   ),
               ],
             ),
           const Divider(),
-          const Padding(
-            padding: EdgeInsets.all(8),
+          Padding(
+            padding: const EdgeInsets.all(8),
             child: Text(
-              'Tape / laser reference',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              tr('Tape / laser reference'),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
-              'Measure one or two walls with a tape or laser meter and enter them. '
-              'The whole room is scaled to match (calibration), and the difference is reported.',
+              tr(
+                'Measure one or two walls with a tape or laser meter and enter them. '
+                'The whole room is scaled to match (calibration), and the difference is reported.',
+              ),
             ),
           ),
           for (var i = 0; i < lens.length; i++)
             ListTile(
               dense: true,
-              title: Text('W${i + 1}  scan ${lens[i].toStringAsFixed(3)} m'),
+              title: Text(
+                tr('W{0}  scan {1} m', [i + 1, lens[i].toStringAsFixed(3)]),
+              ),
               trailing: r.tapeMeasures.containsKey(i)
                   ? Text(
-                      'tape ${r.tapeMeasures[i]!.toStringAsFixed(3)} m',
+                      tr('tape {0} m', [r.tapeMeasures[i]!.toStringAsFixed(3)]),
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     )
                   : const Icon(Icons.straighten),
@@ -943,7 +1010,7 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Widget _photosStep() {
     if (r.photos.isEmpty) {
-      return const Center(child: Text('No camera photos for this room.'));
+      return Center(child: Text(tr('No camera photos for this room.')));
     }
     return GridView.count(
       crossAxisCount: 2,
@@ -975,7 +1042,9 @@ class _RoomScreenState extends State<RoomScreen> {
                     padding: const EdgeInsets.all(4),
                     child: Text(
                       p.corner != null && p.corner! < r.rawPoints.length
-                          ? 'Corner ${cornerLabel(r.finalIndexOfRaw(p.corner!))}'
+                          ? tr('Corner {0}', [
+                              cornerLabel(r.finalIndexOfRaw(p.corner!)),
+                            ])
                           : p.label,
                       style: const TextStyle(color: Colors.white),
                     ),
@@ -1011,7 +1080,7 @@ class _RoomScreenState extends State<RoomScreen> {
         appBar: AppBar(
           title: GestureDetector(
             onTap: _rename,
-            child: Text(_editing ? '${r.name} · editing' : r.name),
+            child: Text(_editing ? tr('{0} · editing', [r.name]) : r.name),
           ),
           backgroundColor: _editing
               ? Theme.of(context).colorScheme.primaryContainer
@@ -1020,7 +1089,7 @@ class _RoomScreenState extends State<RoomScreen> {
           actions: [
             if (_editing)
               IconButton(
-                tooltip: 'Undo edit',
+                tooltip: tr('Undo edit'),
                 onPressed: _undoStack.isEmpty ? null : _undoEdit,
                 icon: const Icon(Icons.undo),
               ),
@@ -1028,15 +1097,15 @@ class _RoomScreenState extends State<RoomScreen> {
                 ? FilledButton.icon(
                     onPressed: () => _setEditing(false),
                     icon: const Icon(Icons.check),
-                    label: const Text('Done'),
+                    label: Text(tr('Done')),
                   )
                 : OutlinedButton.icon(
                     onPressed: () => _setEditing(true),
                     icon: const Icon(Icons.edit),
-                    label: const Text('Edit'),
+                    label: Text(tr('Edit')),
                   ),
             IconButton(
-              tooltip: 'Delete room',
+              tooltip: tr('Delete room'),
               onPressed: _deleteRoom,
               icon: const Icon(Icons.delete_outline),
             ),
@@ -1044,15 +1113,15 @@ class _RoomScreenState extends State<RoomScreen> {
           bottom: TabBar(
             labelPadding: const EdgeInsets.symmetric(horizontal: 4),
             tabs: [
-              const Tab(text: '1 · 2D'),
-              const Tab(text: '2 · 3D'),
+              Tab(text: tr('1 · 2D')),
+              Tab(text: tr('2 · 3D')),
               Tab(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Flexible(
+                    Flexible(
                       child: Text(
-                        '3 · Checks',
+                        tr('3 · Checks'),
                         overflow: TextOverflow.fade,
                         softWrap: false,
                       ),
@@ -1062,7 +1131,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   ],
                 ),
               ),
-              const Tab(text: '4 · Photos'),
+              Tab(text: tr('4 · Photos')),
             ],
           ),
         ),

@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/geometry.dart';
+// Prefixed: `tr` is also the plan-to-screen mapping in paint().
+import '../core/i18n.dart' as i18n;
 import '../core/models.dart';
 
 /// Fits plan coordinates (metres, Y up) into a canvas (pixels, Y down).
@@ -221,7 +223,7 @@ class PlanPainter extends CustomPainter {
       final mid = tr((a + b) * 0.5) + Offset(out.x * 16, -out.y * 16);
       _text(
         canvas,
-        '${len.toStringAsFixed(2)} m',
+        i18n.tr('{0} m', [len.toStringAsFixed(2)]),
         mid,
         color,
         11,
@@ -245,6 +247,7 @@ class PlanPainter extends CustomPainter {
         text: s,
         style: TextStyle(
           fontFamily: 'Roboto',
+          fontFamilyFallback: ['DejaVu'],
           color: c,
           fontSize: size,
           backgroundColor: bg,

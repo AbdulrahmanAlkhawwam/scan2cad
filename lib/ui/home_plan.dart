@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/geometry.dart';
 import '../core/home.dart';
+import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/validation.dart';
 import 'plan_painter.dart';
@@ -90,17 +91,25 @@ class _HomePlanViewState extends State<HomePlanView> {
             dense: true,
             leading: const Icon(Icons.home_work),
             title: Text(
-              'Home plan · ${rooms.length} room(s) · ${homeArea(p).toStringAsFixed(2)} m²',
+              tr('Home plan · {0} room(s) · {1} m²', [
+                rooms.length,
+                homeArea(p).toStringAsFixed(2),
+              ]),
             ),
             trailing: rooms.isEmpty ? null : _viewSwitch(),
             subtitle: Text(
               _three
-                  ? 'Whole home in 3D: drag to rotate, pinch to zoom.'
+                  ? tr('Whole home in 3D: drag to rotate, pinch to zoom.')
                   : rooms.length < 2
-                  ? 'Scan more rooms: they are joined here into one home.'
+                  ? tr('Scan more rooms: they are joined here into one home.')
                   : (joined == rooms.length
-                        ? 'All rooms joined. Tap a room to select, drag to move.'
-                        : '${rooms.length - joined} room(s) not joined yet: select one, then "Join by door".'),
+                        ? tr(
+                            'All rooms joined. Tap a room to select, drag to move.',
+                          )
+                        : tr(
+                            '{0} room(s) not joined yet: select one, then "Join by door".',
+                            [rooms.length - joined],
+                          )),
             ),
           ),
           if (_three)
@@ -171,15 +180,15 @@ class _HomePlanViewState extends State<HomePlanView> {
                   FilledButton.tonalIcon(
                     onPressed: () => _join(_sel!),
                     icon: const Icon(Icons.door_front_door_outlined, size: 18),
-                    label: const Text('Join by door'),
+                    label: Text(tr('Join by door')),
                   ),
                   IconButton.filledTonal(
-                    tooltip: 'Rotate 90°',
+                    tooltip: tr('Rotate 90°'),
                     onPressed: () => _rotate(_sel!),
                     icon: const Icon(Icons.rotate_90_degrees_ccw),
                   ),
                   IconButton.filledTonal(
-                    tooltip: 'Open room',
+                    tooltip: tr('Open room'),
                     onPressed: () => widget.onOpenRoom(_sel!),
                     icon: const Icon(Icons.open_in_new),
                   ),
@@ -230,15 +239,18 @@ Future<bool> showJoinDialog(
       await showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('No shared door found'),
+          title: Text(tr('No shared door found')),
           content: Text(
-            'To join "${room.name}", both rooms need the connecting door marked '
-            '(Doors step of the scan). You can also drag the room into place on the home plan.',
+            tr(
+              'To join "{0}", both rooms need the connecting door marked '
+              '(Doors step of the scan). You can also drag the room into place on the home plan.',
+              [room.name],
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('OK'),
+              child: Text(tr('OK')),
             ),
           ],
         ),
@@ -251,8 +263,8 @@ Future<bool> showJoinDialog(
     builder: (ctx) => AlertDialog(
       title: Text(
         suggestion
-            ? 'Join "${room.name}" to the home?'
-            : 'Which door joins "${room.name}"?',
+            ? tr('Join "{0}" to the home?', [room.name])
+            : tr('Which door joins "{0}"?', [room.name]),
       ),
       content: SizedBox(
         width: double.maxFinite,
@@ -261,9 +273,11 @@ Future<bool> showJoinDialog(
           children: [
             Text(
               suggestion
-                  ? 'This door looks like the same door as one in another room. '
-                        'Joining puts both rooms on the two sides of that wall.'
-                  : 'Pick the same door seen from both rooms.',
+                  ? tr(
+                      'This door looks like the same door as one in another room. '
+                      'Joining puts both rooms on the two sides of that wall.',
+                    )
+                  : tr('Pick the same door seen from both rooms.'),
             ),
             const SizedBox(height: 8),
             for (final (i, m) in matches.take(8).indexed)
@@ -274,13 +288,21 @@ Future<bool> showJoinDialog(
                 child: ListTile(
                   leading: const Icon(Icons.door_front_door),
                   title: Text(
-                    '${m.a.name} (W${m.da.wall + 1}, ${m.widthA.toStringAsFixed(2)} m)  ↔  '
-                    '${m.b.name} (W${m.db.wall + 1}, ${m.widthB.toStringAsFixed(2)} m)',
+                    tr('{0} (W{1}, {2} m)  ↔  {3} (W{4}, {5} m)', [
+                      m.a.name,
+                      m.da.wall + 1,
+                      m.widthA.toStringAsFixed(2),
+                      m.b.name,
+                      m.db.wall + 1,
+                      m.widthB.toStringAsFixed(2),
+                    ]),
                   ),
                   subtitle: Text(
                     m.widthDiff < 0.05
-                        ? 'Same width: best match'
-                        : 'Width differs by ${(m.widthDiff * 100).toStringAsFixed(0)} cm',
+                        ? tr('Same width: best match')
+                        : tr('Width differs by {0} cm', [
+                            (m.widthDiff * 100).toStringAsFixed(0),
+                          ]),
                   ),
                   onTap: () => Navigator.pop(ctx, m),
                 ),
@@ -291,7 +313,7 @@ Future<bool> showJoinDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: Text(suggestion ? 'Later' : 'Cancel'),
+          child: Text(suggestion ? tr('Later') : tr('Cancel')),
         ),
       ],
     ),
@@ -360,10 +382,11 @@ class _HomePainter extends CustomPainter {
           ),
           text:
               '${r.name}${lvl == CheckLevel.fail ? ' ✗' : (lvl == CheckLevel.warn ? ' ⚠' : ' ✓')}\n'
-              '${r.area.toStringAsFixed(1)} m²${r.placed ? '' : '\n(not joined)'}',
+              '${tr('{0} m²', [r.area.toStringAsFixed(1)])}'
+              '${r.placed ? '' : '\n${tr('(not joined)')}'}',
         ),
         textAlign: TextAlign.center,
-        textDirection: TextDirection.ltr,
+        textDirection: I18n.rtl ? TextDirection.rtl : TextDirection.ltr,
       )..layout();
       tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
     }

@@ -95,8 +95,11 @@ class _HomeScreenState extends State<HomeScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '${d.rooms.length} room(s) from the unfinished scan added. '
-          'Open each one to check its walls.',
+          tr(
+            '{0} room(s) from the unfinished scan added. '
+            'Open each one to check its walls.',
+            [d.rooms.length],
+          ),
         ),
       ),
     );
@@ -106,18 +109,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Discard the unfinished scan?'),
-        content: const Text(
-          'Its rooms are deleted and cannot be brought back.',
-        ),
+        title: Text(tr('Discard the unfinished scan?')),
+        content: Text(tr('Its rooms are deleted and cannot be brought back.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Keep'),
+            child: Text(tr('Keep')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Discard'),
+            child: Text(tr('Discard')),
           ),
         ],
       ),
@@ -149,7 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Unfinished scan saved as a draft',
+                    tr('Unfinished scan saved as a draft'),
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFF7C2D12),
@@ -160,9 +161,19 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              '${d.rooms.length} room(s) · ${area.toStringAsFixed(2)} m² · '
-              'saved ${two(t.day)}/${two(t.month)} ${two(t.hour)}:${two(t.minute)} '
-              'when the app was closed during the scan.',
+              tr(
+                '{0} room(s) · {1} m² · '
+                'saved {2}/{3} {4}:{5} '
+                'when the app was closed during the scan.',
+                [
+                  d.rooms.length,
+                  area.toStringAsFixed(2),
+                  two(t.day),
+                  two(t.month),
+                  two(t.hour),
+                  two(t.minute),
+                ],
+              ),
               style: const TextStyle(color: Color(0xFF7C2D12)),
             ),
             Row(
@@ -170,13 +181,13 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 TextButton(
                   onPressed: _discardDraft,
-                  child: const Text('Discard'),
+                  child: Text(tr('Discard')),
                 ),
                 const SizedBox(width: 6),
                 FilledButton.icon(
                   onPressed: _addDraft,
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add to project'),
+                  label: Text(tr('Add to project')),
                 ),
               ],
             ),
@@ -212,8 +223,11 @@ class _HomeScreenState extends State<HomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${rooms.length} rooms added and placed as scanned · '
-            'home total ${p.totalArea.toStringAsFixed(2)} m²',
+            tr(
+              '{0} rooms added and placed as scanned · '
+              'home total {1} m²',
+              [rooms.length, p.totalArea.toStringAsFixed(2)],
+            ),
           ),
         ),
       );
@@ -251,9 +265,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('"${r.name}" deleted'),
+        content: Text(tr('"{0}" deleted', [r.name])),
         action: SnackBarAction(
-          label: 'UNDO',
+          label: tr('UNDO'),
           onPressed: () {
             p.rooms.insert(at.clamp(0, p.rooms.length), r);
             _save();
@@ -266,7 +280,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _createCad() async {
     if (_project!.rooms.isEmpty) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Scan a room first.')));
+          .showSnackBar(SnackBar(content: Text(tr('Scan a room first.'))));
       return;
     }
     setState(() => _busy = true);
@@ -277,23 +291,30 @@ class _HomeScreenState extends State<HomeScreen> {
         context: context,
         builder: (ctx) => AlertDialog(
           icon: const Icon(Icons.task_alt, color: Colors.green, size: 40),
-          title: const Text('CAD files created'),
+          title: Text(tr('CAD files created')),
           content: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (res.savedFolder != null)
                   Text(
-                    'Saved on the phone in:\n${res.savedFolder}\n',
+                    tr('Saved on the phone in:\n{0}\n', [res.savedFolder]),
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 if (res.error != null)
-                  Text('Could not save to Downloads: ${res.error}\n'),
+                  Text(tr('Could not save to Downloads: {0}\n', [res.error])),
                 for (final f in res.files) Text('• ${f.uri.pathSegments.last}'),
                 const SizedBox(height: 8),
                 Text(
-                  'Units: ${_units == DxfUnits.millimeters ? 'millimetres' : 'metres'}. '
-                  'Open the .dxf in AutoCAD and Save As .dwg if needed.',
+                  tr(
+                    'Units: {0}. '
+                    'Open the .dxf in AutoCAD and Save As .dwg if needed.',
+                    [
+                      _units == DxfUnits.millimeters
+                          ? tr('millimetres')
+                          : tr('metres'),
+                    ],
+                  ),
                   style: TextStyle(
                     color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                   ),
@@ -304,7 +325,7 @@ class _HomeScreenState extends State<HomeScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Close'),
+              child: Text(tr('Close')),
             ),
             FilledButton.icon(
               onPressed: () {
@@ -312,15 +333,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 Exporter.share(_project!, res.files);
               },
               icon: const Icon(Icons.share),
-              label: const Text('Share'),
+              label: Text(tr('Share')),
             ),
           ],
         ),
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Export failed: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(tr('Export failed: {0}', [e]))));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -332,12 +354,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final v = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Project name'),
+        title: Text(tr('Project name')),
         content: TextField(controller: c, autofocus: true),
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(ctx, c.text.trim()),
-            child: const Text('OK'),
+            child: Text(tr('OK')),
           ),
         ],
       ),
@@ -406,8 +428,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${r.area.toStringAsFixed(2)} m²  ·  ${r.points.length} walls  ·  '
-                          'H ${r.height.toStringAsFixed(2)} m',
+                          tr('{0} m²  ·  {1} walls  ·  H {2} m', [
+                            r.area.toStringAsFixed(2),
+                            r.points.length,
+                            r.height.toStringAsFixed(2),
+                          ]),
                           style: TextStyle(
                             fontSize: 13,
                             color: cs.onSurfaceVariant,
@@ -427,19 +452,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         _removeRoom(r);
                     },
                     itemBuilder: (_) => [
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'open',
                         child: ListTile(
-                          leading: Icon(Icons.open_in_new),
-                          title: Text('Open / edit'),
+                          leading: const Icon(Icons.open_in_new),
+                          title: Text(tr('Open / edit')),
                         ),
                       ),
                       if (p.rooms.length > 1)
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'join',
                           child: ListTile(
-                            leading: Icon(Icons.door_front_door_outlined),
-                            title: Text('Join to home by door'),
+                            leading: const Icon(Icons.door_front_door_outlined),
+                            title: Text(tr('Join to home by door')),
                           ),
                         ),
                       PopupMenuItem(
@@ -447,7 +472,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: ListTile(
                           leading: Icon(Icons.delete_outline, color: cs.error),
                           title: Text(
-                            'Delete room',
+                            tr('Delete room'),
                             style: TextStyle(color: cs.error),
                           ),
                         ),
@@ -475,15 +500,15 @@ class _HomeScreenState extends State<HomeScreen> {
             child: StatTile(
               Icons.meeting_room_outlined,
               '${p.rooms.length}',
-              'rooms',
+              tr('rooms'),
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: StatTile(
               Icons.square_foot,
-              '${p.totalArea.toStringAsFixed(1)} m²',
-              'total area',
+              tr('{0} m²', [p.totalArea.toStringAsFixed(1)]),
+              tr('total area'),
             ),
           ),
           const SizedBox(width: 8),
@@ -491,7 +516,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: StatTile(
               Icons.verified_outlined,
               '$verified / ${p.rooms.length}',
-              'verified',
+              tr('verified'),
             ),
           ),
         ],
@@ -537,19 +562,22 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 18),
             Text(
-              'Scan your first room',
+              tr('Scan your first room'),
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 6),
             Text(
-              'Turn rooms into AutoCAD plans in a few minutes.',
+              tr('Turn rooms into AutoCAD plans in a few minutes.'),
               style: TextStyle(color: cs.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 18),
-            step(1, 'Point the camera at the floor and move slowly.'),
-            step(2, 'Tap + on each corner where the walls meet the floor.'),
-            step(3, 'Add doors, windows and stairs, then export CAD files.'),
+            step(1, tr('Point the camera at the floor and move slowly.')),
+            step(2, tr('Tap + on each corner where the walls meet the floor.')),
+            step(
+              3,
+              tr('Add doors, windows and stairs, then export CAD files.'),
+            ),
           ],
         ),
       ),
@@ -581,7 +609,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Settings',
+            tooltip: tr('Settings'),
             icon: const Icon(Icons.settings_outlined),
             onPressed: () async {
               await Navigator.of(
@@ -622,7 +650,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 16, 8),
               child: Text(
-                'Rooms',
+                tr('Rooms'),
                 style: Theme.of(context).textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
@@ -648,7 +676,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     onPressed: _scanRoom,
                     icon: const Icon(Icons.photo_camera_outlined),
-                    label: const Text('Scan room'),
+                    label: Text(tr('Scan room')),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -659,7 +687,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     onPressed: _project!.rooms.isEmpty ? null : _createCad,
                     icon: const Icon(Icons.architecture),
-                    label: const Text('Export CAD'),
+                    label: Text(tr('Export CAD')),
                   ),
                 ),
               ],

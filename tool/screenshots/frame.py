@@ -349,7 +349,8 @@ def banner(out, W=750, H=422, S=2):
 
 def main():
     for n in ['home', 'home3d', 'home_draft', 'settings', 'scan_floor', 'scan_window',
-              'plan_view', 'plan_edit', 'view3d', 'checks']:
+              'plan_view', 'plan_edit', 'view3d', 'checks',
+              'home_ar', 'scan_floor_ar', 'checks_ar', 'settings_ar']:
         phone(n).save(OUT / f'screen_{n}.png', optimize=True)
     cad_plan(SHOTS / 'demo_home_2D_plan.dxf', OUT / 'cad_plan.png')
     cad_3d(SHOTS / 'demo_home_3D_model.dxf', OUT / 'cad_3d.png')

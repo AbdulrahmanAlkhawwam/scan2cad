@@ -36,6 +36,12 @@ them from the real app screens.
 | **3D room with stairs** | | |
 | <img src="docs/images/screen_view3d.png" width="250"> | | |
 
+**Arabic (right to left)**: the whole app also comes in Arabic.
+
+| الرئيسية | المسح | الفحوصات | الإعدادات |
+|:-:|:-:|:-:|:-:|
+| <img src="docs/images/screen_home_ar.png" width="190"> | <img src="docs/images/screen_scan_floor_ar.png" width="190"> | <img src="docs/images/screen_checks_ar.png" width="190"> | <img src="docs/images/screen_settings_ar.png" width="190"> |
+
 ### What you get
 
 | 2D floor plan DXF (one home, shared doors drawn once) |
@@ -59,6 +65,8 @@ them from the real app screens.
 - **Each point measured several times**: pressing + takes 6 readings (about 0.6 s) and uses their average; if they spread more than 2 cm the point is not added ("hold still"), and the spread is shown in the room's capture check
 - **Height without a ceiling surface**: aim at the top of any wall; the height is taken where the aim meets the walls built from your floor corners
 - **Settings in one place** (gear on the home screen): door/window detection and sensitivity, camera corner suggestions, hold-still check and its limit, flash in the dark, step notes, default ceiling height and wall thickness, DXF units
+- **English and Arabic**: the app follows the phone's language, or pick one under
+  Settings → Language; Arabic is laid out right to left. CAD files and the PDF stay in English
 - **Whole home in 3D**: a 2D / 3D switch on the home plan shows every room in place
   (drag to rotate, pinch to zoom); the scan's mini-map has the same switch
 - **Earlier rooms stay visible** in the camera (green outlines) while you scan the next room
@@ -248,6 +256,15 @@ python tool/screenshots/frame.py build/screenshots docs/images  # phone frames, 
 
 `samples/` has example output (`sample_plan.dxf`, `sample_3d.dxf`, `sample_sizes.pdf`).
 | `docs/images/` | README images |
+| `lib/core/i18n.dart`, `lib/l10n/` | Translations: `tr('English text', [args])` and the Arabic tables |
+
+### Translations
+
+Texts are written in English in the code as `tr('Corner {0} set', [letter])`; the
+Arabic tables in `lib/l10n/ar_*.dart` use the English text as the key. After changing
+texts, run `python3 tool/i18n_check.py`: it lists any text without a translation.
+To add a language, add its table next to the Arabic one, list it in
+`I18n.supported` and in the Language setting.
 
 ## Licence
 

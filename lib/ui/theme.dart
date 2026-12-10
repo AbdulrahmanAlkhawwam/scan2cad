@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/i18n.dart';
 import '../core/validation.dart';
 
 /// Brand colour (same blue as the README banner).
@@ -20,6 +21,7 @@ ThemeData appTheme({String? fontFamily, List<String>? fontFamilyFallback}) {
       surfaceTintColor: Colors.transparent,
       titleTextStyle: TextStyle(
         fontFamily: fontFamily,
+        fontFamilyFallback: fontFamilyFallback,
         fontSize: 20,
         fontWeight: FontWeight.w600,
         color: scheme.onSurface,
@@ -40,6 +42,7 @@ ThemeData appTheme({String? fontFamily, List<String>? fontFamilyFallback}) {
         minimumSize: const Size(48, 44),
         textStyle: TextStyle(
           fontFamily: fontFamily,
+          fontFamilyFallback: fontFamilyFallback,
           fontWeight: FontWeight.w600,
           fontSize: 15,
         ),
@@ -66,17 +69,17 @@ ThemeData appTheme({String? fontFamily, List<String>? fontFamilyFallback}) {
     switch (l) {
       CheckLevel.pass => (
         color: const Color(0xFF16A34A),
-        label: 'Verified',
+        label: tr('Verified'),
         icon: Icons.verified,
       ),
       CheckLevel.warn => (
         color: const Color(0xFFD97706),
-        label: 'Check',
+        label: tr('Check'),
         icon: Icons.error_outline,
       ),
       _ => (
         color: const Color(0xFFDC2626),
-        label: 'Needs fixes',
+        label: tr('Needs fixes'),
         icon: Icons.report_outlined,
       ),
     };

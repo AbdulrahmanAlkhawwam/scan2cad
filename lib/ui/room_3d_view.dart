@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/geometry.dart';
+import '../core/i18n.dart';
 import '../core/models.dart';
 
 /// Interactive 3D preview of one room: drag to orbit, pinch to zoom.
@@ -298,15 +299,23 @@ class _Room3DPainter extends CustomPainter {
 
     final tp = TextPainter(
       text: TextSpan(
-        text:
-            '$title  ·  ${home ? '${floors.length} room(s)' : 'H ${h.toStringAsFixed(2)} m'}  ·  drag to rotate, pinch to zoom',
+        text: home
+            ? tr('{0}  ·  {1} room(s)  ·  drag to rotate, pinch to zoom', [
+                title,
+                floors.length,
+              ])
+            : tr('{0}  ·  H {1} m  ·  drag to rotate, pinch to zoom', [
+                title,
+                h.toStringAsFixed(2),
+              ]),
         style: const TextStyle(
           fontFamily: 'Roboto',
+          fontFamilyFallback: ['DejaVu'],
           color: Colors.black54,
           fontSize: 12,
         ),
       ),
-      textDirection: TextDirection.ltr,
+      textDirection: I18n.rtl ? TextDirection.rtl : TextDirection.ltr,
     )..layout(maxWidth: size.width - 16);
     // No caption in small previews (scan mini-map).
     if (size.width >= 200 && !home) tp.paint(canvas, const Offset(8, 8));

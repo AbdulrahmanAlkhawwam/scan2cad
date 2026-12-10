@@ -12,9 +12,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:room_scan_cad/core/dxf_writer.dart';
 import 'package:room_scan_cad/core/home.dart';
+import 'package:room_scan_cad/core/i18n.dart';
 import 'package:room_scan_cad/core/report.dart';
 import 'package:room_scan_cad/core/models.dart';
 import 'package:room_scan_cad/core/storage.dart';
@@ -216,7 +218,9 @@ Future<void> _shot(
   String name, {
   Future<void> Function(WidgetTester)? act,
   List<ImageProvider> images = const [],
+  String lang = 'en',
 }) async {
+  I18n.lang = lang;
   FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTouch;
   debugDisableShadows =
       false; // tests draw shadows as black outlines by default
@@ -229,6 +233,9 @@ Future<void> _shot(
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: _theme,
+        locale: Locale(lang),
+        supportedLocales: const [Locale('en'), Locale('ar')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: w,
       ),
     ),
@@ -323,6 +330,23 @@ void main() {
     );
   });
 
+  // Arabic (right to left).
+  testWidgets('home in Arabic', (t) async {
+    await _shot(t, HomeScreen(demoProject: _demo()), 'home_ar', lang: 'ar');
+  });
+  testWidgets('settings in Arabic', (t) async {
+    await _shot(t, const SettingsScreen(), 'settings_ar', lang: 'ar');
+  });
+  testWidgets('bedroom checks in Arabic', (t) async {
+    final p = _demo();
+    await _shot(
+      t,
+      RoomScreen(room: p.rooms[2], onChanged: () {}, initialStep: 2),
+      'checks_ar',
+      lang: 'ar',
+    );
+  });
+
   testWidgets('bedroom checks', (t) async {
     final p = _demo();
     await _shot(
@@ -362,6 +386,37 @@ void main() {
         ),
       ),
       'scan_floor',
+      images: [bg],
+    );
+  });
+
+  testWidgets('scan: floor in Arabic', (t) async {
+    const c = P3(2.2, 0, -4.2);
+    final bg = MemoryImage(File('$_out/scan_floor.png').readAsBytesSync());
+    await _shot(
+      t,
+      ScanScreen(
+        roomName: 'Room 4',
+        demo: ScanDemo(
+          background: bg,
+          step: ScanStep.floor,
+          corners: const [P3(-2, 0, 0.8), P3(-2, 0, -4.2)],
+          levels: const [0, 0],
+          aim: const Aim(
+            hit: true,
+            p: c,
+            plane: 'floor',
+            inPolygon: true,
+            distance: 2.4,
+            tracking: 'TRACKING',
+            brightness: 140,
+            hints: [c],
+          ),
+          status: 'Corner B: wall 5.000 m. Green dots are suggested corners: press + to accept.',
+        ),
+      ),
+      'scan_floor_ar',
+      lang: 'ar',
       images: [bg],
     );
   });

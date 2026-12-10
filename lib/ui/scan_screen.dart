@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../core/geometry.dart';
+import '../core/i18n.dart';
 import '../core/models.dart';
 import '../core/settings.dart';
 import '../core/storage.dart';
@@ -154,49 +155,63 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   }
 
   _Note _stepNote(ScanStep s) => switch (s) {
-    ScanStep.floor => const _Note(
+    ScanStep.floor => _Note(
       'floor',
       Icons.grid_on,
-      'Step 1 · Floor corners',
-      'First move chairs, boxes and other objects away from the room corners. '
-          'Move the phone slowly over the floor until it is found, then aim the ring at each '
-          'corner where the walls meet the floor and press +. When the ring is near a corner, a green dot '
-          'may appear on it: that is the corner found in the picture, press + to take it. '
-          'After the last corner, tap "Close floor".',
+      tr('Step 1 · Floor corners'),
+      tr(
+        'First move chairs, boxes and other objects away from the room corners. '
+        'Move the phone slowly over the floor until it is found, then aim the ring at each '
+        'corner where the walls meet the floor and press +. When the ring is near a corner, a green dot '
+        'may appear on it: that is the corner found in the picture, press + to take it. '
+        'After the last corner, tap "Close floor".',
+      ),
     ),
-    ScanStep.walls => const _Note(
+    ScanStep.walls => _Note(
       'walls',
       Icons.height,
-      'Step 2 · Room height',
-      'Only ONE point: aim at the top of any wall, just under the ceiling (or at the ceiling), '
-          'and press +. The floor is already known from your corners, so height = that point − floor '
-          '(you see "H 2.70 m" while aiming). The walls are then raised from your floor corners. '
-          'Can\'t reach the ceiling? Tap Next and type the height later in Checks.',
+      tr('Step 2 · Room height'),
+      tr(
+        'Only ONE point: aim at the top of any wall, just under the ceiling (or at the ceiling), '
+        'and press +. The floor is already known from your corners, so height = that point − floor '
+        '(you see "H 2.70 m" while aiming). The walls are then raised from your floor corners. '
+        'Can\'t reach the ceiling? Tap Next and type the height later in Checks.',
+      ),
     ),
     ScanStep.doors => _Note(
       'doors',
       Icons.door_front_door_outlined,
-      'Step 3 · Doors',
+      tr('Step 3 · Doors'),
       _autoDetect
-          ? 'Look at each door for 1–2 seconds: it is found and added by itself. '
-                'Missed one? Aim at its bottom corner, press +, then at the opposite top corner.'
-          : 'Aim at a door\'s bottom corner and press +, then at the opposite top corner.',
+          ? tr(
+              'Look at each door for 1–2 seconds: it is found and added by itself. '
+              'Missed one? Aim at its bottom corner, press +, then at the opposite top corner.',
+            )
+          : tr(
+              'Aim at a door\'s bottom corner and press +, then at the opposite top corner.',
+            ),
     ),
     ScanStep.windows => _Note(
       'windows',
       Icons.window_outlined,
-      'Step 4 · Windows',
+      tr('Step 4 · Windows'),
       _autoDetect
-          ? 'Look at each window for 1–2 seconds: it is found by itself. '
-                'Or mark it: bottom corner, then the opposite top corner.'
-          : 'Aim at a window\'s bottom corner and press +, then at the opposite top corner.',
+          ? tr(
+              'Look at each window for 1–2 seconds: it is found by itself. '
+              'Or mark it: bottom corner, then the opposite top corner.',
+            )
+          : tr(
+              'Aim at a window\'s bottom corner and press +, then at the opposite top corner.',
+            ),
     ),
-    ScanStep.stairs => const _Note(
+    ScanStep.stairs => _Note(
       'stairs',
       Icons.stairs_outlined,
-      'Step 5 · Stairs (optional)',
-      'No stairs in this room? Tap the green ✓ circle at the top to finish. Otherwise mark the front edge of the first step: '
-          'left end, then right end, then each next step.',
+      tr('Step 5 · Stairs (optional)'),
+      tr(
+        'No stairs in this room? Tap the green ✓ circle at the top to finish. Otherwise mark the front edge of the first step: '
+        'left end, then right end, then each next step.',
+      ),
     ),
   };
 
@@ -221,8 +236,9 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   bool _autoTorchTried = false;
   bool? _torchSupported;
   bool _planeFound = false;
-  String _status =
-      'Step 1 · Floor: move the phone slowly over the floor to detect it…';
+  String _status = tr(
+    'Step 1 · Floor: move the phone slowly over the floor to detect it…',
+  );
 
   bool _autoDetect = AppSettings.i.autoDetect;
   bool? _detectorReady;
@@ -298,9 +314,10 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       if (!_planeFound && mounted) {
         setState(() {
           _planeFound = true;
-          _status =
-              'Step 1 · Floor: aim the ring at the first floor corner and press +. '
-              'Green dots are suggested corners.';
+          _status = tr(
+            'Step 1 · Floor: aim the ring at the first floor corner and press +. '
+            'Green dots are suggested corners.',
+          );
         });
       }
     };
@@ -369,33 +386,37 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     return null;
   }
 
-  static const _objectsNote = _Note(
+  static _Note get _objectsNote => _Note(
     'objects',
     Icons.chair_outlined,
-    'Something is in the way',
-    'The ring is on an object, not on the floor. Move furniture and objects away from '
-        'the room corners, or aim at the floor right next to them: the plan uses floor points only.',
+    tr('Something is in the way'),
+    tr(
+      'The ring is on an object, not on the floor. Move furniture and objects away from '
+      'the room corners, or aim at the floor right next to them: the plan uses floor points only.',
+    ),
   );
 
   String? get _trackingTip {
     if (_tooDark) {
-      if (_torch) return 'Still dark: turn on the room lights too.';
+      if (_torch) return tr('Still dark: turn on the room lights too.');
       if (_torchSupported == false)
-        return 'Too dark: turn on the room lights (flash not available).';
-      return 'Too dark: press the flash button or turn on the lights.';
+        return tr('Too dark: turn on the room lights (flash not available).');
+      return tr('Too dark: press the flash button or turn on the lights.');
     }
     switch (_aim.failure) {
       case 'EXCESSIVE_MOTION':
-        return 'Moving too fast: move the phone slowly.';
+        return tr('Moving too fast: move the phone slowly.');
       case 'INSUFFICIENT_FEATURES':
-        return 'Surface has no texture: aim at the floor edge, or add an object as reference.';
+        return tr(
+          'Surface has no texture: aim at the floor edge, or add an object as reference.',
+        );
       case 'CAMERA_UNAVAILABLE':
-        return 'Camera busy: close other camera apps.';
+        return tr('Camera busy: close other camera apps.');
       case 'BAD_STATE':
-        return 'AR restarting: hold still for a moment.';
+        return tr('AR restarting: hold still for a moment.');
     }
     if (_aim.tracking != 'TRACKING')
-      return 'Looking for surfaces: move slowly side to side.';
+      return tr('Looking for surfaces: move slowly side to side.');
     return null;
   }
 
@@ -493,9 +514,15 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     setState(() {
       _openings.add(o);
       _history.add('opening');
-      _status =
-          '${o.type == OpeningType.door ? 'Door' : 'Window'} found automatically: '
-          '${o.width.toStringAsFixed(2)} × ${(o.top - o.bottom).toStringAsFixed(2)} m. Undo removes it.';
+      _status = o.type == OpeningType.door
+          ? tr('Door found automatically: {0} × {1} m. Undo removes it.', [
+              o.width.toStringAsFixed(2),
+              (o.top - o.bottom).toStringAsFixed(2),
+            ])
+          : tr('Window found automatically: {0} × {1} m. Undo removes it.', [
+              o.width.toStringAsFixed(2),
+              (o.top - o.bottom).toStringAsFixed(2),
+            ]);
     });
     _snap('Auto ${o.type.name} ${_openings.length}');
     _updateGuides();
@@ -504,10 +531,12 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   void _toggleAuto() {
     if (_detectorReady == false) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Automatic doors/windows are not available in this version. '
-            'Mark them by hand: bottom corner, then the opposite top corner.',
+            tr(
+              'Automatic doors/windows are not available in this version. '
+              'Mark them by hand: bottom corner, then the opposite top corner.',
+            ),
           ),
         ),
       );
@@ -582,9 +611,14 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     if (obj != null && _snapHint == null) {
       setState(() {
         _status = obj < 0
-            ? 'That is a wall, not the floor: aim lower, where the wall meets the floor.'
-            : 'Not added: that point is ${(obj * 100).round()} cm above the floor (an object). '
-                  'Move the object away or aim at the floor next to it.';
+            ? tr(
+                'That is a wall, not the floor: aim lower, where the wall meets the floor.',
+              )
+            : tr(
+                'Not added: that point is {0} cm above the floor (an object). '
+                'Move the object away or aim at the floor next to it.',
+                [(obj * 100).round()],
+              );
       });
       return;
     }
@@ -597,8 +631,8 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     if (target == null) {
       setState(
         () => _status = _heightMode
-            ? 'Aim the ring at the top of a wall, just under the ceiling.'
-            : 'The ring is not on a surface. Move until it appears.',
+            ? tr('Aim the ring at the top of a wall, just under the ceiling.')
+            : tr('The ring is not on a surface. Move until it appears.'),
       );
       return;
     }
@@ -620,7 +654,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     setState(() {
       _samples = [p];
       _sampleMisses = 0;
-      _status = 'Measuring… hold the phone still.';
+      _status = tr('Measuring… hold the phone still.');
     });
   }
 
@@ -639,7 +673,9 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       if (++_sampleMisses > 6) {
         setState(() {
           _samples = null;
-          _status = 'Lost the surface while measuring. Aim again and press +.';
+          _status = tr(
+            'Lost the surface while measuring. Aim again and press +.',
+          );
         });
       }
       return;
@@ -670,9 +706,11 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
               .reduce(math.max);
     if (spread > _maxSpread) {
       setState(
-        () => _status =
-            'Not added: the readings moved ${(spread * 100).toStringAsFixed(1)} cm. '
-            'Hold the phone still (lean on a wall or door frame) and press + again.',
+        () => _status = tr(
+          'Not added: the readings moved {0} cm. '
+          'Hold the phone still (lean on a wall or door frame) and press + again.',
+          [(spread * 100).toStringAsFixed(1)],
+        ),
       );
       return;
     }
@@ -695,8 +733,9 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   }) {
     if (distance > 5) {
       setState(
-        () => _status =
-            'Too far (${distance.toStringAsFixed(1)} m). Move closer than 4 m.',
+        () => _status = tr('Too far ({0} m). Move closer than 4 m.', [
+          distance.toStringAsFixed(1),
+        ]),
       );
       return;
     }
@@ -719,8 +758,9 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       _snap('Corner ${_letter(fix)}', corner: fix);
       setState(() {
         _fixCorner = null;
-        _status =
-            'Corner ${_letter(fix)} moved${snapped ? ' to the suggested corner' : ''}.';
+        _status = snapped
+            ? tr('Corner {0} moved to the suggested corner.', [_letter(fix)])
+            : tr('Corner {0} moved.', [_letter(fix)]);
       });
       _updateGuides();
       return;
@@ -738,9 +778,11 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         for (var i = 0; i < _corners.length; i++) {
           if ((p.plan - _corners[i].plan).length < _dupDistance) {
             setState(
-              () => _status =
-                  'Corner ${_letter(i)} is already measured here. '
-                  'Aim at a new corner, or tap it on the mini-map to move it.',
+              () => _status = tr(
+                'Corner {0} is already measured here. '
+                'Aim at a new corner, or tap it on the mini-map to move it.',
+                [_letter(i)],
+              ),
             );
             return;
           }
@@ -753,18 +795,19 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         _snap('Corner ${_letter(n - 1)}', corner: n - 1);
         final lvl = qualityLevel(quality);
         _status = n == 1
-            ? 'Corner A set. Aim at the next corner.'
-            : 'Corner ${_letter(n - 1)}: wall '
-                  '${(_corners[n - 1].plan - _corners[n - 2].plan).length.toStringAsFixed(3)} m'
-                  '${snapped ? '  (snapped to suggested corner)' : ''}'
-                  '${spread != null ? '  ±${(spread * 100).toStringAsFixed(1)} cm' : ''}'
-                  '${lvl == 1 ? '  ⚠ weak point, move closer' : ''}${lvl == 2 ? '  ✗ poor point' : ''}';
+            ? tr('Corner A set. Aim at the next corner.')
+            : '${tr('Corner {0}: wall {1} m', [_letter(n - 1), (_corners[n - 1].plan - _corners[n - 2].plan).length.toStringAsFixed(3)])}'
+                  '${snapped ? tr('  (snapped to suggested corner)') : ''}'
+                  '${spread != null ? tr('  ±{0} cm', [(spread * 100).toStringAsFixed(1)]) : ''}'
+                  '${lvl == 1 ? tr('  ⚠ weak point, move closer') : ''}${lvl == 2 ? tr('  ✗ poor point') : ''}';
       case ScanStep.walls:
         if (_wallTool == WallTool.height) {
           final h = p.y - (_floorY ?? p.y);
           if (h < 1.5 || h > 8) {
-            _status =
-                'Height ${h.toStringAsFixed(2)} m looks wrong. Aim at the top of a wall.';
+            _status = tr(
+              'Height {0} m looks wrong. Aim at the top of a wall.',
+              [h.toStringAsFixed(2)],
+            );
           } else {
             _heightBefore = _height;
             _heightMeasuredBefore = _heightMeasured;
@@ -777,20 +820,24 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
               _Note(
                 'heightDone',
                 Icons.check_circle_outline,
-                'Height ${h.toStringAsFixed(2)} m · walls drawn',
-                'Check that the drawn walls sit on the real ones. If a wall looks off, use '
-                    '"Check wall" to measure it again. Then tap "Next: Doors".',
+                tr('Height {0} m · walls drawn', [h.toStringAsFixed(2)]),
+                tr(
+                  'Check that the drawn walls sit on the real ones. If a wall looks off, use '
+                  '"Check wall" to measure it again. Then tap "Next: Doors".',
+                ),
               ),
             );
-            _status =
-                'Height = ${h.toStringAsFixed(3)} m. Optional: "Check wall" to measure a wall '
-                'again, then Next.';
+            _status = tr(
+              'Height = {0} m. Optional: "Check wall" to measure a wall '
+              'again, then Next.',
+              [h.toStringAsFixed(3)],
+            );
           }
         } else {
           final first = _pending;
           if (first == null) {
             _pending = p;
-            _status = 'Check: now aim at the other end of the same wall.';
+            _status = tr('Check: now aim at the other end of the same wall.');
           } else {
             final rm = Remeasure(first.plan, p.plan);
             _checks.add(rm);
@@ -806,8 +853,9 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         final first = _pending;
         if (first == null) {
           _pending = p;
-          _status =
-              'Now the opposite top corner of the ${door ? 'door' : 'window'}.';
+          _status = door
+              ? tr('Now the opposite top corner of the door.')
+              : tr('Now the opposite top corner of the window.');
         } else {
           final f = _floorY ?? p.y;
           var bottom = (math.min(first.y, p.y) - f).clamp(0.0, 10.0).toDouble();
@@ -825,14 +873,22 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
           if (_openings.any(
             (x) => ((x.a + x.b) * 0.5 - (o.a + o.b) * 0.5).length < 0.3,
           )) {
-            _status = 'This ${door ? 'door' : 'window'} is already marked.';
+            _status = door
+                ? tr('This door is already marked.')
+                : tr('This window is already marked.');
           } else {
             _openings.add(o);
             _history.add('opening');
             _snap('${door ? 'Door' : 'Window'} ${_openings.length}');
-            _status =
-                '${door ? 'Door' : 'Window'} added: ${o.width.toStringAsFixed(2)} × '
-                '${(o.top - o.bottom).toStringAsFixed(2)} m';
+            _status = door
+                ? tr('Door added: {0} × {1} m', [
+                    o.width.toStringAsFixed(2),
+                    (o.top - o.bottom).toStringAsFixed(2),
+                  ])
+                : tr('Window added: {0} × {1} m', [
+                    o.width.toStringAsFixed(2),
+                    (o.top - o.bottom).toStringAsFixed(2),
+                  ]);
           }
         }
       case ScanStep.stairs:
@@ -847,16 +903,24 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     final h = p.y - (_floorY ?? p.y);
     if (d.left == null) {
       d.left = p;
-      _status = 'Stairs: now the RIGHT end of the first step\'s front edge.';
+      _status = tr(
+        'Stairs: now the RIGHT end of the first step\'s front edge.',
+      );
     } else if (d.right == null) {
       if ((p.plan - d.left!.plan).length < 0.3) {
-        _status = 'Too close to the left end. Aim at the right end of the first step.';
+        _status = tr(
+          'Too close to the left end. Aim at the right end of the first step.',
+        );
         return;
       }
       d.right = p;
-      _status =
-          'Step 1: ${(h * 100).toStringAsFixed(1)} cm high, width '
-          '${(p.plan - d.left!.plan).length.toStringAsFixed(2)} m. Now the front edge of step 2.';
+      _status = tr(
+        'Step 1: {0} cm high, width {1} m. Now the front edge of step 2.',
+        [
+          (h * 100).toStringAsFixed(1),
+          (p.plan - d.left!.plan).length.toStringAsFixed(2),
+        ],
+      );
     } else {
       final last = d.noses.isEmpty
           ? P3(
@@ -866,14 +930,19 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
             )
           : d.noses.last;
       if ((p.plan - last.plan).length < 0.1 && (p.y - last.y).abs() < 0.05) {
-        _status = 'That step is already measured. Aim at the next step.';
+        _status = tr('That step is already measured. Aim at the next step.');
         return;
       }
       d.noses.add(p);
       final rise = (p.y - last.y) * 100;
-      _status =
-          'Step ${d.noses.length + 1}: riser ${rise.toStringAsFixed(1)} cm, tread '
-          '${((p.plan - last.plan).length * 100).toStringAsFixed(1)} cm. Next step, or "Finish stair".';
+      _status = tr(
+        'Step {0}: riser {1} cm, tread {2} cm. Next step, or "Finish stair".',
+        [
+          d.noses.length + 1,
+          rise.toStringAsFixed(1),
+          ((p.plan - last.plan).length * 100).toStringAsFixed(1),
+        ],
+      );
     }
     _history.add('stair');
   }
@@ -896,9 +965,9 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     setState(() {
       _stair = _StairDraft();
       _status = g == null
-          ? 'Stair saved.'
-          : 'Stair ${_stairs.length} saved: ${g.count} steps, riser ${(g.avgRiser * 100).toStringAsFixed(1)} cm'
-                '${g.count > 1 ? ', tread ${(g.avgTread * 100).toStringAsFixed(1)} cm' : ''}.';
+          ? tr('Stair saved.')
+          : '${tr('Stair {0} saved: {1} steps, riser {2} cm', [_stairs.length, g.count, (g.avgRiser * 100).toStringAsFixed(1)])}'
+                '${g.count > 1 ? tr(', tread {0} cm', [(g.avgTread * 100).toStringAsFixed(1)]) : ''}.';
     });
     _snap('Stair ${_stairs.length}');
     _updateGuides();
@@ -923,10 +992,14 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     final scan = (poly[(best + 1) % poly.length] - poly[best]).length;
     final diff = (len - scan).abs() * 100;
     final ok = diff < 1.5
-        ? '✓ OK'
-        : (diff < 4 ? '⚠ check again' : '✗ re-place those corners');
-    return 'Check: ${len.toStringAsFixed(3)} m vs scan ${scan.toStringAsFixed(3)} m '
-        '(${diff.toStringAsFixed(1)} cm) $ok';
+        ? tr('✓ OK')
+        : (diff < 4 ? tr('⚠ check again') : tr('✗ re-place those corners'));
+    return tr('Check: {0} m vs scan {1} m ({2} cm) {3}', [
+      len.toStringAsFixed(3),
+      scan.toStringAsFixed(3),
+      diff.toStringAsFixed(1),
+      ok,
+    ]);
   }
 
   Future<void> _snap(String label, {int? corner}) async {
@@ -949,7 +1022,13 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
 
   // ---------------- steps ----------------
 
-  static const _stepNames = ['Floor', 'Walls', 'Doors', 'Windows', 'Stairs'];
+  static List<String> get _stepNames => [
+    tr('Floor'),
+    tr('Walls'),
+    tr('Doors'),
+    tr('Windows'),
+    tr('Stairs'),
+  ];
 
   void _goTo(ScanStep s) {
     _step = s;
@@ -958,21 +1037,34 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     _pending = null;
     _fixCorner = null;
     _status = switch (s) {
-      ScanStep.floor => 'Step 1 · Floor: aim at each floor corner and press +.',
-      ScanStep.walls =>
+      ScanStep.floor => tr(
+        'Step 1 · Floor: aim at each floor corner and press +.',
+      ),
+      ScanStep.walls => tr(
         'Step 2 · Height: aim at the top of a wall (just under the ceiling) and press + once. '
-            'Height = that point − floor.',
+        'Height = that point − floor.',
+      ),
       ScanStep.doors =>
         _autoDetect
-            ? 'Step 3 · Doors: look at each door for a moment, it is found automatically. '
-                  'Or mark it: bottom corner, then the opposite top corner.'
-            : 'Step 3 · Doors: aim at a door\'s bottom corner, press +, then the opposite top corner.',
+            ? tr(
+                'Step 3 · Doors: look at each door for a moment, it is found automatically. '
+                'Or mark it: bottom corner, then the opposite top corner.',
+              )
+            : tr(
+                'Step 3 · Doors: aim at a door\'s bottom corner, press +, then the opposite top corner.',
+              ),
       ScanStep.windows =>
         _autoDetect
-            ? 'Step 4 · Windows: look at each window, it is found automatically. '
-                  'Or mark it: bottom corner, then the opposite top corner.'
-            : 'Step 4 · Windows: aim at a window\'s bottom corner, press +, then the opposite top corner.',
-      ScanStep.stairs => 'Step 5 · Stairs (optional): aim at the LEFT end of the first step\'s front edge.',
+            ? tr(
+                'Step 4 · Windows: look at each window, it is found automatically. '
+                'Or mark it: bottom corner, then the opposite top corner.',
+              )
+            : tr(
+                'Step 4 · Windows: aim at a window\'s bottom corner, press +, then the opposite top corner.',
+              ),
+      ScanStep.stairs => tr(
+        'Step 5 · Stairs (optional): aim at the LEFT end of the first step\'s front edge.',
+      ),
     };
     if (s == ScanStep.doors || s == ScanStep.windows) {
       final type = s == ScanStep.doors ? OpeningType.door : OpeningType.window;
@@ -991,9 +1083,11 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
         case ScanStep.walls:
           _goTo(ScanStep.doors);
           if (!_heightMeasured) {
-            _status =
-                'Height not measured: the room uses ${_height.toStringAsFixed(2)} m for now. '
-                'Long-press the progress circle to go back to Walls, or type it later in the room\'s Checks. $_status';
+            _status = tr(
+              'Height not measured: the room uses {0} m for now. '
+              'Long-press the progress circle to go back to Walls, or type it later in the room\'s Checks. {1}',
+              [_height.toStringAsFixed(2), _status],
+            );
           }
         case ScanStep.doors:
           _goTo(ScanStep.windows);
@@ -1009,12 +1103,12 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     setState(() {
       if (_fixCorner != null) {
         _fixCorner = null;
-        _status = 'Move cancelled.';
+        _status = tr('Move cancelled.');
         return;
       }
       if (_pending != null) {
         _pending = null;
-        _status = 'Undone.';
+        _status = tr('Undone.');
         return;
       }
       if (_history.isEmpty) return;
@@ -1056,7 +1150,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
             }
         }
       }
-      _status = 'Undone.';
+      _status = tr('Undone.');
     });
     _updateGuides();
   }
@@ -1146,28 +1240,38 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                '${room.name} is ready · ${room.area.toStringAsFixed(2)} m²',
+                tr('{0} is ready · {1} m²', [
+                  room.name,
+                  room.area.toStringAsFixed(2),
+                ]),
                 style: Theme.of(ctx).textTheme.titleLarge,
               ),
               const SizedBox(height: 6),
               Text(
                 count == 1
-                    ? 'Scan the next room now, in the same scan: walk slowly through the door '
-                          'with the camera open, and the rooms are placed together automatically.'
-                    : '$count rooms in this scan · total ${_totalArea.toStringAsFixed(2)} m². '
-                          'They are placed together exactly as scanned.',
+                    ? tr(
+                        'Scan the next room now, in the same scan: walk slowly through the door '
+                        'with the camera open, and the rooms are placed together automatically.',
+                      )
+                    : tr(
+                        '{0} rooms in this scan · total {1} m². '
+                        'They are placed together exactly as scanned.',
+                        [count, _totalArea.toStringAsFixed(2)],
+                      ),
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: () => Navigator.pop(ctx, true),
                 icon: const Icon(Icons.add_home_outlined),
-                label: const Text('Scan next room'),
+                label: Text(tr('Scan next room')),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () => Navigator.pop(ctx, false),
                 icon: const Icon(Icons.check),
-                label: Text(count == 1 ? 'Finish' : 'Finish · $count rooms'),
+                label: Text(
+                  count == 1 ? tr('Finish') : tr('Finish · {0} rooms', [count]),
+                ),
               ),
             ],
           ),
@@ -1202,14 +1306,18 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
       _note = _Note(
         'nextRoom',
         Icons.add_home_outlined,
-        '$_roomName · next room',
-        'Walk slowly through the door with the camera open, so the rooms stay in place. '
-            'Then mark this room\'s floor corners. Rooms already scanned stay green in the camera and grey on the map.',
+        tr('{0} · next room', [_roomName]),
+        tr(
+          'Walk slowly through the door with the camera open, so the rooms stay in place. '
+          'Then mark this room\'s floor corners. Rooms already scanned stay green in the camera and grey on the map.',
+        ),
       );
       _notesShown.add('floor');
-      _status =
-          '$_roomName · Step 1 · Floor: walk into the next room, then aim at its first floor corner '
-          'and press +. Rooms already scanned stay green in the camera and grey on the map.';
+      _status = tr(
+        '{0} · Step 1 · Floor: walk into the next room, then aim at its first floor corner '
+        'and press +. Rooms already scanned stay green in the camera and grey on the map.',
+        [_roomName],
+      );
     });
   }
 
@@ -1239,51 +1347,72 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
           controller: scroll,
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           children: [
-            Text('How to scan', style: Theme.of(ctx).textTheme.headlineSmall),
+            Text(
+              tr('How to scan'),
+              style: Theme.of(ctx).textTheme.headlineSmall,
+            ),
             const SizedBox(height: 8),
             item(
               Icons.grid_on,
-              '1 · Floor',
-              'Move the phone slowly over the floor until it is found. Then aim the ring at each '
-                  'corner where the walls meet the floor and press +. Press "Close floor" after the last corner.',
+              tr('1 · Floor'),
+              tr(
+                'Move the phone slowly over the floor until it is found. Then aim the ring at each '
+                'corner where the walls meet the floor and press +. Press "Close floor" after the last corner.',
+              ),
             ),
             item(
               Icons.height,
-              '2 · Walls = room height',
-              'The height is the wall height, from the floor up to the ceiling. Aim at the top of a '
-                  'wall, just under the ceiling, and press +. The walls are drawn only after this. '
-                  'No good view of the ceiling? Skip it and type the height later in the room\'s Checks.',
+              tr('2 · Walls = room height'),
+              tr(
+                'The height is the wall height, from the floor up to the ceiling. Aim at the top of a '
+                'wall, just under the ceiling, and press +. The walls are drawn only after this. '
+                'No good view of the ceiling? Skip it and type the height later in the room\'s Checks.',
+              ),
             ),
             item(
               Icons.door_front_door_outlined,
-              '3 · Doors',
-              'Look at each door for a moment: it is found automatically (✨). Or mark it by hand: '
-                  'bottom corner, then the opposite top corner.',
+              tr('3 · Doors'),
+              tr(
+                'Look at each door for a moment: it is found automatically (✨). Or mark it by hand: '
+                'bottom corner, then the opposite top corner.',
+              ),
             ),
-            item(Icons.window_outlined, '4 · Windows', 'Same as doors.'),
+            item(
+              Icons.window_outlined,
+              tr('4 · Windows'),
+              tr('Same as doors.'),
+            ),
             item(
               Icons.stairs_outlined,
-              '5 · Stairs (optional)',
-              'Mark the front edge of the first step (left end, right end), then each next step.',
+              tr('5 · Stairs (optional)'),
+              tr(
+                'Mark the front edge of the first step (left end, right end), then each next step.',
+              ),
             ),
             item(
               Icons.add_home_outlined,
-              'More rooms in one scan',
-              'Tap the ✓ progress circle at the top, then "Scan next room". Walk slowly through the door with the camera open. '
-                  'All rooms of one scan are placed together, and the total area is added up.',
+              tr('More rooms in one scan'),
+              tr(
+                'Tap the ✓ progress circle at the top, then "Scan next room". Walk slowly through the door with the camera open. '
+                'All rooms of one scan are placed together, and the total area is added up.',
+              ),
             ),
             const Divider(height: 28),
             item(
               Icons.circle,
-              'Point colours',
-              'Green = good, orange = weak (far or at an angle), red = poor: measure it again closer.',
+              tr('Point colours'),
+              tr(
+                'Green = good, orange = weak (far or at an angle), red = poor: measure it again closer.',
+              ),
             ),
             item(
               Icons.tips_and_updates_outlined,
-              'Tips for good sizes',
-              'Good light (flash turns on by itself in the dark). Stand 1–3 m from the point. '
-                  'Plain white walls are hard for the camera: aim near edges, sockets or furniture. '
-                  'Check one wall with a tape in Checks to make the whole room exact.',
+              tr('Tips for good sizes'),
+              tr(
+                'Good light (flash turns on by itself in the dark). Stand 1–3 m from the point. '
+                'Plain white walls are hard for the camera: aim near edges, sockets or furniture. '
+                'Check one wall with a tape in Checks to make the whole room exact.',
+              ),
             ),
           ],
         ),
@@ -1309,8 +1438,11 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     setState(() {
       _fixCorner = _fixCorner == best ? null : best;
       _status = _fixCorner == null
-          ? 'Move cancelled.'
-          : 'Moving corner ${_letter(best)}: aim at its correct place and press +. Undo cancels.';
+          ? tr('Move cancelled.')
+          : tr(
+              'Moving corner {0}: aim at its correct place and press +. Undo cancels.',
+              [_letter(best)],
+            );
     });
     _updateGuides();
   }
@@ -1319,37 +1451,39 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
 
   String get _liveText {
     final p = _aim.p;
-    if (_samples != null) return 'hold still…';
+    if (_samples != null) return tr('hold still…');
     if (_heightMode) {
       final t = _targetFor(_aim)?.$1;
       final f0 = _floorY;
-      if (t == null || f0 == null) return 'aim at a wall top';
-      return 'H ${(t.y - f0).toStringAsFixed(3)} m';
+      if (t == null || f0 == null) return tr('aim at a wall top');
+      return tr('H {0} m', [(t.y - f0).toStringAsFixed(3)]);
     }
     if (!_aim.hit || p == null) return '';
     final hint = _snapHint;
-    if (hint != null) return '⊕ suggested corner: press +';
+    if (hint != null) return tr('⊕ suggested corner: press +');
     final f = _floorY;
-    if (_fixCorner != null) return 'move ${_letter(_fixCorner!)}';
+    if (_fixCorner != null) return tr('move {0}', [_letter(_fixCorner!)]);
     switch (_step) {
       case ScanStep.floor:
-        if (_corners.isEmpty || _closed) return _aim.plane;
+        if (_corners.isEmpty || _closed) return tr(_aim.plane);
         final d = (p.plan - _corners.last.plan).length;
-        return '${d.toStringAsFixed(3)} m';
+        return tr('{0} m', [d.toStringAsFixed(3)]);
       case ScanStep.walls:
         if (_wallTool == WallTool.height)
-          return f == null ? '' : 'H ${(p.y - f).toStringAsFixed(3)} m';
+          return f == null ? '' : tr('H {0} m', [(p.y - f).toStringAsFixed(3)]);
         final first = _pending;
         return first == null
             ? _aim.plane
-            : '${(p.plan - first.plan).length.toStringAsFixed(3)} m';
+            : tr('{0} m', [(p.plan - first.plan).length.toStringAsFixed(3)]);
       case ScanStep.doors:
       case ScanStep.windows:
         final first = _pending;
-        if (first == null) return _aim.plane;
-        return '${(p.plan - first.plan).length.toStringAsFixed(3)} m';
+        if (first == null) return tr(_aim.plane);
+        return tr('{0} m', [(p.plan - first.plan).length.toStringAsFixed(3)]);
       case ScanStep.stairs:
-        return f == null ? '' : 'h ${((p.y - f) * 100).toStringAsFixed(1)} cm';
+        return f == null
+            ? ''
+            : tr('h {0} cm', [((p.y - f) * 100).toStringAsFixed(1)]);
     }
   }
 
@@ -1360,9 +1494,9 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
   };
 
   String get _nextLabel => switch (_step) {
-    ScanStep.floor => 'Close floor',
-    ScanStep.stairs => 'Finish stair',
-    _ => 'Next: ${_stepNames[_step.index + 1]}',
+    ScanStep.floor => tr('Close floor'),
+    ScanStep.stairs => tr('Finish stair'),
+    _ => tr('Next: {0}', [_stepNames[_step.index + 1]]),
   };
 
   @override
@@ -1389,8 +1523,8 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
           scrolledUnderElevation: 0,
           title: Text(
             _rooms.isEmpty
-                ? 'Scan: $_roomName'
-                : '$_roomName · ${_rooms.length + 1} in scan',
+                ? tr('Scan: {0}', [_roomName])
+                : tr('{0} · {1} in scan', [_roomName, _rooms.length + 1]),
           ),
           actions: [_progressCircle(), const SizedBox(width: 8)],
         ),
@@ -1556,7 +1690,8 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
           color: color,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
           child: Text(
-            '${door ? 'Door' : 'Window'} ${((b['score'] as num) * 100).round()}%${placed ? '' : ' · find wall'}',
+            '${door ? tr('Door {0}%', [((b['score'] as num) * 100).round()]) : tr('Window {0}%', [((b['score'] as num) * 100).round()])}'
+            '${placed ? '' : tr(' · find wall')}',
             style: const TextStyle(
               color: Colors.black,
               fontSize: 12,
@@ -1647,8 +1782,11 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                   Flexible(
                     child: Text(
                       _objectHeight! < 0
-                          ? 'On the wall: aim at the floor'
-                          : 'Object in the way (${(_objectHeight! * 100).round()} cm): clear it or aim beside it',
+                          ? tr('On the wall: aim at the floor')
+                          : tr(
+                              'Object in the way ({0} cm): clear it or aim beside it',
+                              [(_objectHeight! * 100).round()],
+                            ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -1730,7 +1868,7 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                   minimumSize: const Size(0, 32),
                 ),
                 onPressed: () => setState(() => _note = null),
-                child: const Text('Got it'),
+                child: Text(tr('Got it')),
               ),
             ],
           ),
@@ -1753,8 +1891,8 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
     final ready = _closed;
     return Tooltip(
       message: ready
-          ? 'Finish room (long-press: go to a step)'
-          : 'Step ${_step.index + 1} of 5',
+          ? tr('Finish room (long-press: go to a step)')
+          : tr('Step {0} of 5', [_step.index + 1]),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: () {
@@ -1762,9 +1900,9 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
             _done();
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
+              SnackBar(
                 content: Text(
-                  'Mark the floor corners and tap "Close floor" first.',
+                  tr('Mark the floor corners and tap "Close floor" first.'),
                 ),
               ),
             );
@@ -1906,41 +2044,48 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                   ChoiceChip(
                     label: Text(
                       _heightMeasured
-                          ? 'Height ${_height.toStringAsFixed(2)} m'
-                          : 'Height',
+                          ? tr('Height {0} m', [_height.toStringAsFixed(2)])
+                          : tr('Height'),
                     ),
                     selected: _wallTool == WallTool.height,
                     onSelected: (_) => setState(() {
                       _wallTool = WallTool.height;
                       _pending = null;
-                      _status =
-                          'Aim at the top of a wall, just under the ceiling.';
+                      _status = tr(
+                        'Aim at the top of a wall, just under the ceiling.',
+                      );
                     }),
                   ),
                   ChoiceChip(
-                    label: Text('Check wall (${_checks.length})'),
+                    label: Text(tr('Check wall ({0})', [_checks.length])),
                     selected: _wallTool == WallTool.check,
                     onSelected: (_) => setState(() {
                       _wallTool = WallTool.check;
                       _pending = null;
-                      _status =
-                          'Check: measure a wall again, corner to corner.';
+                      _status = tr(
+                        'Check: measure a wall again, corner to corner.',
+                      );
                     }),
                   ),
                 ],
               ),
             if (_step == ScanStep.stairs && _stairs.isNotEmpty)
-              _pill(Text('${_stairs.length} stair(s) saved')),
+              _pill(Text(tr('{0} stair(s) saved', [_stairs.length]))),
             if (_rooms.isNotEmpty)
               _pill(
                 Text(
-                  '${_rooms.length} room(s) done · total ${_totalArea.toStringAsFixed(2)} m²',
+                  tr('{0} room(s) done · total {1} m²', [
+                    _rooms.length,
+                    _totalArea.toStringAsFixed(2),
+                  ]),
                 ),
               ),
             if (_step == ScanStep.doors || _step == ScanStep.windows)
               _pill(
                 Text(
-                  '$count ${_step == ScanStep.doors ? 'door(s)' : 'window(s)'}',
+                  _step == ScanStep.doors
+                      ? tr('{0} door(s)', [count])
+                      : tr('{0} window(s)', [count]),
                 ),
               ),
             Align(
@@ -1977,11 +2122,15 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                 children: [
                   _barButton(
                     icon: _torch ? Icons.flash_on : Icons.flash_off,
-                    label: 'Flash',
+                    label: tr('Flash'),
                     active: _torch,
                     onPressed: () => _setTorch(!_torch),
                   ),
-                  _barButton(icon: Icons.undo, label: 'Undo', onPressed: _undo),
+                  _barButton(
+                    icon: Icons.undo,
+                    label: tr('Undo'),
+                    onPressed: _undo,
+                  ),
                   SizedBox(
                     width: 66,
                     height: 66,
@@ -2012,13 +2161,13 @@ class _ScanScreenState extends State<ScanScreen> with WidgetsBindingObserver {
                     icon: _autoDetect
                         ? Icons.auto_awesome
                         : Icons.auto_awesome_outlined,
-                    label: _autoDetect ? 'Auto ON' : 'Auto OFF',
+                    label: _autoDetect ? tr('Auto ON') : tr('Auto OFF'),
                     active: _autoDetect,
                     onPressed: _toggleAuto,
                   ),
                   _barButton(
                     icon: Icons.help_outline,
-                    label: 'Help',
+                    label: tr('Help'),
                     onPressed: _showHelp,
                   ),
                 ],
