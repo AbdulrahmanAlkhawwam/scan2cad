@@ -16,6 +16,7 @@ import '../core/models.dart';
 import '../core/opening_tracker.dart';
 import '../core/stairs.dart';
 import 'plan_painter.dart';
+import 'room_3d_view.dart';
 
 /// The guided order of a room scan.
 enum ScanStep { floor, walls, doors, windows, stairs }
@@ -145,16 +146,18 @@ class _ScanScreenState extends State<ScanScreen> {
       'floor',
       Icons.grid_on,
       'Step 1 · Floor corners',
-      'Move the phone slowly over the floor until it is found. Then aim the ring at each '
+      'First move chairs, boxes and other objects away from the room corners. '
+          'Move the phone slowly over the floor until it is found, then aim the ring at each '
           'corner where the walls meet the floor and press +. After the last corner, tap "Close floor".',
     ),
     ScanStep.walls => const _Note(
       'walls',
       Icons.height,
       'Step 2 · Room height',
-      'The floor is done. Now measure the wall height, from the floor up to the ceiling: '
-          'aim at the top of any wall, just under the ceiling, and press +. '
-          'The walls are drawn after that. Can\'t see the ceiling? Tap Next and type the height later in Checks.',
+      'Only ONE point: aim at the top of any wall, just under the ceiling (or at the ceiling), '
+          'and press +. The floor is already known from your corners, so height = that point − floor '
+          '(you see "H 2.70 m" while aiming). The walls are then raised from your floor corners. '
+          'Can\'t reach the ceiling? Tap Next and type the height later in Checks.',
     ),
     ScanStep.doors => _Note(
       'doors',
@@ -285,7 +288,10 @@ class _ScanScreenState extends State<ScanScreen> {
       if (!mounted) return;
       final aim = Aim.fromMap(m);
       _maybeAutoTorch(aim);
-      setState(() => _aim = aim);
+      setState(() {
+        _aim = aim;
+        if (_objectHeight != null) _showNote(_objectsNote);
+      });
     };
     session.onDetections = _onDetections;
     session.onDetectorStatus = (st) {
@@ -328,6 +334,26 @@ class _ScanScreenState extends State<ScanScreen> {
       if (ok) _torch = on;
     });
   }
+
+  /// Floor step: the ring is on something that is not the floor (furniture,
+  /// a box, the wall), so this point would not be a floor corner.
+  double? get _objectHeight {
+    if (_step != ScanStep.floor || _closed || !_aim.hit) return null;
+    final p = _aim.p;
+    if (p == null) return null;
+    final f = _floorY;
+    if (_aim.plane == 'wall') return -1;
+    if (f != null && p.y - f > 0.08) return p.y - f;
+    return null;
+  }
+
+  static const _objectsNote = _Note(
+    'objects',
+    Icons.chair_outlined,
+    'Something is in the way',
+    'The ring is on an object, not on the floor. Move furniture and objects away from '
+        'the room corners, or aim at the floor right next to them: the plan uses floor points only.',
+  );
 
   String? get _trackingTip {
     if (_tooDark) {
@@ -485,6 +511,16 @@ class _ScanScreenState extends State<ScanScreen> {
 
   void _addFromAim() {
     if (_note != null) setState(() => _note = null);
+    final obj = _objectHeight;
+    if (obj != null && _snapHint == null) {
+      setState(() {
+        _status = obj < 0
+            ? 'That is a wall, not the floor: aim lower, where the wall meets the floor.'
+            : 'Not added: that point is ${(obj * 100).round()} cm above the floor (an object). '
+                  'Move the object away or aim at the floor next to it.';
+      });
+      return;
+    }
     final hint = _snapHint;
     if (hint != null) {
       _addPoint(hint, inPolygon: true, distance: _aim.distance, snapped: true);
@@ -772,8 +808,8 @@ class _ScanScreenState extends State<ScanScreen> {
     _status = switch (s) {
       ScanStep.floor => 'Step 1 · Floor: aim at each floor corner and press +.',
       ScanStep.walls =>
-        'Step 2 · Walls: measure the room height (floor to ceiling). Aim at the top of a wall, '
-            'just under the ceiling, and press +. The walls appear once the height is known.',
+        'Step 2 · Height: aim at the top of a wall (just under the ceiling) and press + once. '
+            'Height = that point − floor.',
       ScanStep.doors =>
         _autoDetect
             ? 'Step 3 · Doors: look at each door for a moment, it is found automatically. '
@@ -1250,39 +1286,63 @@ class _ScanScreenState extends State<ScanScreen> {
               child: LayoutBuilder(
                 builder: (ctx, box) {
                   final size = Size(box.maxWidth, box.maxHeight);
-                  return GestureDetector(
-                    onTapUp: (d) => _onMiniMapTap(d.localPosition, size),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.88),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: _fixCorner != null
-                              ? Colors.blue
-                              : Colors.transparent,
-                          width: 2,
-                        ),
-                      ),
-                      child: CustomPaint(
-                        size: size,
-                        painter: PlanPainter(
-                          points: preview,
-                          others: [for (final r in _rooms) r.rawPoints],
-                          closed: _closed,
-                          showLabels: true,
-                          cornerLevels: _closed
-                              ? const {}
-                              : {
-                                  for (var i = 0; i < _quality.length; i++)
-                                    i: qualityLevel(_quality[i]),
-                                },
-                          selectedCorner: _closed ? null : _fixCorner,
-                          openings: _closed
-                              ? placeOpenings(preview, _openings)
-                              : const [],
-                        ),
-                      ),
-                    ),
+                  final show3d = _map3d && _corners.length >= 3;
+                  final map = show3d
+                      ? Container(
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          // No walls until the height is measured.
+                          child: Room3DView(
+                            room: _currentRoom()
+                              ..height = _heightMeasured ? _height : 0.02,
+                          ),
+                        )
+                      : GestureDetector(
+                          onTapUp: (d) => _onMiniMapTap(d.localPosition, size),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.88),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: _fixCorner != null
+                                    ? Colors.blue
+                                    : Colors.transparent,
+                                width: 2,
+                              ),
+                            ),
+                            child: CustomPaint(
+                              size: size,
+                              painter: PlanPainter(
+                                points: preview,
+                                others: [for (final r in _rooms) r.rawPoints],
+                                closed: _closed,
+                                showLabels: true,
+                                cornerLevels: _closed
+                                    ? const {}
+                                    : {
+                                        for (
+                                          var i = 0;
+                                          i < _quality.length;
+                                          i++
+                                        )
+                                          i: qualityLevel(_quality[i]),
+                                      },
+                                selectedCorner: _closed ? null : _fixCorner,
+                                openings: _closed
+                                    ? placeOpenings(preview, _openings)
+                                    : const [],
+                              ),
+                            ),
+                          ),
+                        );
+                  return Stack(
+                    children: [
+                      Positioned.fill(child: map),
+                      Positioned(left: 4, top: 4, child: _mapSwitch()),
+                    ],
                   );
                 },
               ),
@@ -1327,6 +1387,38 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   bool _statusOpen = false;
+  bool _map3d = false;
+
+  Widget _mapSwitch() => Container(
+    decoration: BoxDecoration(
+      color: Colors.black.withValues(alpha: 0.7),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final three in [false, true])
+          GestureDetector(
+            onTap: () => setState(() => _map3d = three),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: _map3d == three ? Colors.white : Colors.transparent,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                three ? '3D' : '2D',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: _map3d == three ? Colors.black : Colors.white,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 
   /// The one message at the top: the step note if there is one, else the
   /// status (2 lines, tap for more), plus a small tip chip.
@@ -1352,6 +1444,41 @@ class _ScanScreenState extends State<ScanScreen> {
             ),
           ),
         ),
+        if (_objectHeight != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.red.shade700.withValues(alpha: 0.92),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.chair_outlined,
+                    color: Colors.white,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      _objectHeight! < 0
+                          ? 'On the wall: aim at the floor'
+                          : 'Object in the way (${(_objectHeight! * 100).round()} cm): clear it or aim beside it',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         if (tip != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),

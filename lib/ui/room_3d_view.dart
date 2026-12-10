@@ -216,7 +216,8 @@ class _Room3DPainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: size.width - 16);
-    tp.paint(canvas, const Offset(8, 8));
+    // No caption in small previews (scan mini-map).
+    if (size.width >= 200) tp.paint(canvas, const Offset(8, 8));
   }
 
   @override
